@@ -1,0 +1,63 @@
+BEGIN;
+
+--seed Users 
+INSERT INTO users (email, password_hash, dob, username, displayname, pfp, karma, contributions, posts, comments)
+VALUES
+  ('alex@redditclone.dev', '$2b$10$hashedpassword1', '2004-05-12', 'alex_dev', 'Alex Mercer', NULL, 245, 5, 2, 3),
+  ('maya@redditclone.dev', '$2b$10$hashedpassword2', '2003-11-23', 'maya_codes', 'Maya Lin', NULL, 180, 4, 2, 2),
+  ('liam@redditclone.dev', '$2b$10$hashedpassword3', '2004-02-08', 'liam_sec', 'Liam Carter', NULL, 95, 3, 1, 2),
+  ('chloe@redditclone.dev', '$2b$10$hashedpassword4', '2005-07-19', 'chloe_ui', 'Chloe Bennett', NULL, 60, 2, 1, 1);
+
+--seed Communities
+INSERT INTO communities (creator_id, name, description, weekly_visitors, weekly_contributions, rules)
+VALUES
+  (1, 'r/DeadlockTheGame', 'Hero builds, lane movement tech, patch notes, and clips for Valve''s Deadlock.', 4280, 310, '1. Tag spoilers for unreleased hero leaks. 2. No toxic matchmaking rants.'),
+  (2, 'r/gameofthrones', 'Discussions, lore theories, favorite battles, and house debates across Westeros and Essos.', 6450, 510, '1. Mark book and show spoilers properly. 2. Be civil in house debates.'),
+  (3, 'r/expedition33', 'Clair Obscur: Expedition 33 turn-based parry builds, Lumina combos, soundtrack, and lore.', 3790, 285, '1. Tag Act II and ending spoilers. 2. Share build stats when posting boss clears.');
+
+--seeding Community Memberships
+INSERT INTO community_members (user_id, community_id)
+VALUES
+  (1, 1), (1, 2), (1, 3),
+  (2, 1), (2, 2),
+  (3, 2), (3, 3),
+  (4, 1), (4, 3);
+
+--seed Posts
+INSERT INTO posts (author_id, community_id, title, flair, tag, body, image, video, upvotes, downvotes)
+VALUES
+  (1, 1, 'Best Spirit Lash movement build after the latest balance patch?', 'Builds', NULL, 'Been experimenting with Majestic Leap + Superior Stamina for rooftop flanks. What items are you rushing in lane?', NULL, NULL, 64, 3),
+  (2, 2, 'Battle of the Bastards vs Hardhome — which episode had better tension?', 'Discussion', NULL, 'Hardhome came completely out of nowhere with the Night King stare-down, while Battle of the Bastards had unmatched claustrophobic cinematography.', NULL, NULL, 92, 4),
+  (3, 3, 'Maelle solo parry build completely melts late-game chromatic bosses', 'Builds', 'Spoiler', 'Stacking Virtuose stance multipliers with counterattack Pictos makes every dodge window feel absurdly rewarding.', 'https://picsum.photos/seed/expedition33/800/450', NULL, 89, 2),
+  (4, 1, 'Insane 1v4 Mid-Boss steal in overtime!', 'Highlight', 'Spoiler', 'Timed the heavy melee right as the patron dropped—still shaking.', NULL, 'https://example.com/videos/deadlock_midboss_steal.mp4', 112, 4),
+  (1, 2, 'Tywin Lannister''s small council scenes are still peak television writing', 'Appreciation', NULL, 'Charles Dance commanded every single room without ever raising his voice.', 'https://picsum.photos/seed/westeros/800/450', NULL, 77, 1),
+  (2, NULL, 'My personal weekend log: rewatching Season 4 and grinding ranked', NULL, NULL, 'Posting this directly to my profile.', NULL, NULL, 19, 0);
+
+--seed Comments
+INSERT INTO comments (post_id, author_id, parent_comment_id, body)
+VALUES
+  --Thread on Post 1 (Deadlock)
+  (1, 4, NULL, 'Extra Charge + Mystic Reach early gives you crazy grapple range before 10 minutes.'),
+  (1, 1, 1, 'Tried that last night—makes securing the mid-bridge souls way easier.'),
+  (1, 2, 2, 'Just watch out for Knockdown counters once the enemy team hits 3k souls.'),
+  (1, 1, 3, 'Good call, usually grab Debuff Remover right after.'),
+
+  --Thread on Post 2 (Game of Thrones)
+  (2, 1, NULL, 'Hardhome wins for me purely because nobody saw that ending coming.'),
+  (2, 3, 5, 'The dead silence as the boats rowed away gave me chills.'),
+
+  --Thread on Post 3 (Clair Obscur Expedition 33)
+  (3, 4, NULL, 'The parry timing on multi-hit combos took me an hour to learn, worth every try.'),
+  (3, 2, NULL, 'Gustave and Lune synergize so well with that setup too, plus the soundtrack goes crazy.');
+
+--seed Post Votes
+INSERT INTO post_votes (user_id, post_id, vote_type)
+VALUES
+  (1, 1, 1), (2, 1, 1), (3, 1, -1), (4, 1, 1),
+  (1, 2, 1), (2, 2, 1), (3, 2, 1),
+  (1, 3, 1), (2, 3, 1), (3, 3, 1), (4, 3, 1),
+  (1, 4, 1), (2, 4, 1), (4, 4, 1),
+  (1, 5, 1), (2, 5, 1), (3, 5, 1),
+  (2, 6, 1);
+
+COMMIT;
