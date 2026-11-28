@@ -77,3 +77,10 @@
         joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (user_id, community_id)--also composite Primary Key
     );
+
+--coookiesss 
+    CREATE TABLE session (
+        sid VARCHAR PRIMARY KEY,  --random session ID
+        sess JSON NOT NULL,  --session data
+        expire TIMESTAMP NOT NULL  --when the login runs out
+    );
