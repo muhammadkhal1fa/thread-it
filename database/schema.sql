@@ -1,5 +1,7 @@
---custom enum type for post tags
+--custom enum type for post tags and community visibility
     CREATE TYPE post_tag AS ENUM ('Spoiler', 'Brand affiliate', 'NSFW');
+    CREATE TYPE community_visibility AS ENUM ('public', 'private');
+
 
 --users TAble
     CREATE TABLE users (
@@ -23,6 +25,7 @@
         creator_id INT NOT NULL REFERENCES users(user_id) ON DELETE RESTRICT, --Prevents deleteion of that user_id till they transfter the ownserhip of the communities they hold to another user
         name VARCHAR(100) UNIQUE NOT NULL,
         description TEXT,
+        visibility community_visibility NOT NULL DEFAULT 'public';
         weekly_visitors INT NOT NULL DEFAULT 0,
         weekly_contributions INT NOT NULL DEFAULT 0,
         rules TEXT,
