@@ -3,7 +3,7 @@ const express = require('express');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const db = require('./db');
-const authRoutes = require('./auth');
+const authRoutes = require('./auth/auth');
 
 const app = express();
 app.use(express.json());
