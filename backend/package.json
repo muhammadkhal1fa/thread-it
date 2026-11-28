@@ -1,25 +1,11 @@
 {
-  "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
-  },
-  "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "connect-pg-simple": "^10.0.0",
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "express-session": "^1.19.0",
-    "pg": "^8.23.1"
-  }
-}
-
-{
-  "name": "thread-it",
+  "name": "backend",
   "version": "1.0.0",
   "description": "```\r                     _.-.\r                    /    (_)\r                   |\r             _..---+---.._\r          .-'             '-.\r        .'                   '.\r    .-'|                       |'-.\r   /   |       O       O       |   \\\r   \\   |                       |   /\r    '-'|       \\_______/       |'-'\r        '.                   .'\r          '-.             .-'\r             `'---------'`\r ```",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
   },
   "repository": {
     "type": "git",
@@ -34,8 +20,11 @@
   },
   "homepage": "https://github.com/muhammadkhal1fa/thread-it#readme",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "connect-pg-simple": "^10.0.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "express-session": "^1.19.0",
     "pg": "^8.23.1"
   }
 }

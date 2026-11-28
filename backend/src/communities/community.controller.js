@@ -4,11 +4,7 @@ const VALID_VISIBILITIES = ['public', 'private'];
 
 const create = async (req, res) => {
   try {
-    const { creatorId, name, description, visibility = 'public', rules } = req.body;
-
-    if (!Number.isInteger(creatorId) || creatorId < 1) {
-      return res.status(400).json({ error: 'A valid creatorId is required' });
-    }
+    const { name, description, visibility = 'public', rules } = req.body;
 
     if (!name || typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ error: 'Community name is required' });
@@ -19,7 +15,7 @@ const create = async (req, res) => {
     }
 
     const community = await communityService.createCommunity({
-      creatorId,
+      creatorId: req.session.userId,
       name: name.trim(),
       description,
       visibility,
@@ -70,6 +66,10 @@ const update = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
+    if (existing.creator_id !== req.session.userId) {
+      return res.status(403).json({ error: 'Forbidden: Only the community owner can update settings' });
+    }
+
     const { description, visibility, rules } = req.body;
     if (visibility !== undefined && !VALID_VISIBILITIES.includes(visibility)) {
       return res.status(400).json({ error: 'Visibility must be "public" or "private"' });
@@ -98,6 +98,10 @@ const remove = async (req, res) => {
     const existing = await communityService.getCommunityById(communityId);
     if (!existing) {
       return res.status(404).json({ error: 'Community not found' });
+    }
+
+    if (existing.creator_id !== req.session.userId) {
+      return res.status(403).json({ error: 'Forbidden: Only the community owner can delete this community' });
     }
 
     await communityService.deleteCommunity(communityId);
