@@ -1,8 +1,8 @@
-import * as communityService from './community.service.js';
+const communityService = require('./community.service');
 
 const VALID_VISIBILITIES = ['public', 'private'];
 
-export const create = async (req, res) => {
+const create = async (req, res) => {
   try {
     const { creatorId, name, description, visibility = 'public', rules } = req.body;
 
@@ -39,7 +39,7 @@ export const create = async (req, res) => {
   }
 };
 
-export const getById = async (req, res) => {
+const getById = async (req, res) => {
   try {
     const communityId = Number(req.params.id);
     if (!Number.isInteger(communityId)) {
@@ -58,7 +58,7 @@ export const getById = async (req, res) => {
   }
 };
 
-export const update = async (req, res) => {
+const update = async (req, res) => {
   try {
     const communityId = Number(req.params.id);
     if (!Number.isInteger(communityId)) {
@@ -88,7 +88,7 @@ export const update = async (req, res) => {
   }
 };
 
-export const remove = async (req, res) => {
+const remove = async (req, res) => {
   try {
     const communityId = Number(req.params.id);
     if (!Number.isInteger(communityId)) {
@@ -106,4 +106,11 @@ export const remove = async (req, res) => {
     console.error('Error deleting community:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
+};
+
+module.exports = {
+  create,
+  getById,
+  update,
+  remove,
 };

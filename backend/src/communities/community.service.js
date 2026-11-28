@@ -1,6 +1,6 @@
-import pool from '../config/db.js';
+const pool = require('../config/db');
 
-export const createCommunity = async ({ creatorId, name, description, visibility = 'public', rules }) => {
+const createCommunity = async ({ creatorId, name, description, visibility = 'public', rules }) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -30,7 +30,7 @@ export const createCommunity = async ({ creatorId, name, description, visibility
   }
 };
 
-export const getCommunityById = async (communityId) => {
+const getCommunityById = async (communityId) => {
   const result = await pool.query(
     `SELECT * FROM communities WHERE community_id = $1`,
     [communityId]
@@ -38,7 +38,7 @@ export const getCommunityById = async (communityId) => {
   return result.rows[0] || null;
 };
 
-export const updateCommunity = async (communityId, updates) => {
+const updateCommunity = async (communityId, updates) => {
   const allowedFields = ['description', 'visibility', 'rules'];
   const setClauses = [];
   const values = [];
@@ -65,10 +65,17 @@ export const updateCommunity = async (communityId, updates) => {
   return result.rows[0] || null;
 };
 
-export const deleteCommunity = async (communityId) => {
+const deleteCommunity = async (communityId) => {
   const result = await pool.query(
     `DELETE FROM communities WHERE community_id = $1 RETURNING community_id`,
     [communityId]
   );
   return result.rowCount > 0;
+};
+
+module.exports = {
+  createCommunity,
+  getCommunityById,
+  updateCommunity,
+  deleteCommunity,
 };

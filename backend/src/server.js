@@ -1,6 +1,6 @@
-import 'dotenv/config';
-import express from 'express';
-import communityRoutes from './communities/community.routes.js';
+require('dotenv').config();
+const express = require('express');
+const communityRoutes = require('./communities/community.routes');
 
 const app = express();
 app.use(express.json());
