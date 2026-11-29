@@ -82,14 +82,27 @@ const getCurrentVote = async (client, userId, postId) => {
 };
 
 
-const castVote = async (userId, postId, value) => {
-  // make all of the operations into a singular transaction 
-  const client = await pool.connect();
+// wrapper to make any queries to happen in a function be wrapped in a singular transaction
+// this ensures that we mantain concurrency constraints (and it's a lot of fun to actually apply these design patterns)
+const withTransaction = async (fn) => {
+  const client = await pool.connect(); 
   try {
     await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT'); // saves everything and releases the lock
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK'); // if there's an error we rollback
+    throw err;
+  } finally {
+    client.release(); // release the lock
+  } // if this isn't clear go back to the lecture where the dr explains how atomicity is mantained
+};
 
+const castVote = (userId, postId, value) =>
+  withTransaction(async (client) => {
     const post = await lockPost(client, postId);
-    const oldVote = await getCurrentVote(client, userId, postId); 
+    const oldVote = await getCurrentVote(client, userId, postId);
     if (oldVote === 0) {
       // no vote yet: create one
       await client.query(
@@ -108,24 +121,12 @@ const castVote = async (userId, postId, value) => {
     // if the new vote is the same as current vote: do nothing (user can't vote twice on the same post fel 2a5er)
 
     const counts = await applyDelta(client, post, oldVote, value);
-
-    await client.query('COMMIT'); // commit transaction
     return scoreRow(counts, value);
-  } catch (err) {
-    await client.query('ROLLBACK'); // undoes everything
-    throw err;
-  } finally {
-    client.release(); // release lock
-  }
-};
+  });
 
-// remove user vote
-const removeVote = async (userId, postId) => {
-  // same transaction locking, I should probably turn it into a decorator
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-
+// remove user vote. Returns null if they had no vote on this post
+const removeVote = (userId, postId) =>
+  withTransaction(async (client) => {
     const post = await lockPost(client, postId);
 
     const { rows } = await client.query(
@@ -134,23 +135,12 @@ const removeVote = async (userId, postId) => {
       [userId, postId]
     );
 
-    // no vote to remove: nothing changed, just end the transaction
-    if (!rows[0]) {
-      await client.query('COMMIT');
-      return null;
-    }
+    // no vote to remove: nothing changed (withTransaction still commits and releases the connection)
+    if (!rows[0]) return null;
 
     const counts = await applyDelta(client, post, rows[0].vote_type, 0);
-
-    await client.query('COMMIT');
     return scoreRow(counts, 0);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
-};
+  });
 
 // userId is optional: if given, the response also says how that user voted
 const getScore = async (postId, userId) => {
