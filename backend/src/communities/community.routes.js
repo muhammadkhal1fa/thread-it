@@ -9,5 +9,7 @@ router.get('/:id', communityController.getById);
 router.patch('/:id', requireAuth, communityController.update);
 router.put('/:id', requireAuth, communityController.update);
 router.delete('/:id', requireAuth, communityController.remove);
+router.post('/:id/join', requireAuth, communityController.join);
+router.delete('/:id/leave', requireAuth, communityController.leave);
 
 module.exports = router;
