@@ -1,15 +1,15 @@
 const pool = require('../config/db');
 
-const createCommunity = async ({ creatorId, name, description, visibility = 'public', rules }) => {
+const createCommunity = async ({ creatorId, name, description, category, visibility = 'public', rules }) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
     const communityRes = await client.query(
-      `INSERT INTO communities (creator_id, name, description, visibility, rules)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO communities (creator_id, name, description, category, visibility, rules)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [creatorId, name, description ?? null, visibility, rules ?? null]
+      [creatorId, name, description ?? null, category ?? null, visibility, rules ?? null]
     );
     const community = communityRes.rows[0];
 
@@ -38,8 +38,17 @@ const getCommunityById = async (communityId) => {
   return result.rows[0] || null;
 };
 
+const isMember = async (userId, communityId) => {
+  if (!userId) return false;
+  const result = await pool.query(
+    `SELECT 1 FROM community_members WHERE user_id = $1 AND community_id = $2`,
+    [userId, communityId]
+  );
+  return result.rows.length > 0;
+};
+
 const updateCommunity = async (communityId, updates) => {
-  const allowedFields = ['description', 'visibility', 'rules'];
+  const allowedFields = ['name', 'description', 'category', 'visibility', 'rules'];
   const setClauses = [];
   const values = [];
 
@@ -76,6 +85,7 @@ const deleteCommunity = async (communityId) => {
 module.exports = {
   createCommunity,
   getCommunityById,
+  isMember,
   updateCommunity,
   deleteCommunity,
 };
