@@ -74,6 +74,24 @@ const updateCommunity = async (communityId, updates) => {
   return result.rows[0] || null;
 };
 
+const joinCommunity = async (userId, communityId) => {
+  await pool.query(
+    `INSERT INTO community_members (user_id, community_id)
+     VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`,
+    [userId, communityId]
+  );
+};
+
+// returns false if the user wasnt a member
+const leaveCommunity = async (userId, communityId) => {
+  const result = await pool.query(
+    `DELETE FROM community_members WHERE user_id = $1 AND community_id = $2`,
+    [userId, communityId]
+  );
+  return result.rowCount > 0;
+};
+
 const deleteCommunity = async (communityId) => {
   const result = await pool.query(
     `DELETE FROM communities WHERE community_id = $1 RETURNING community_id`,
@@ -87,5 +105,7 @@ module.exports = {
   getCommunityById,
   isMember,
   updateCommunity,
+  joinCommunity,
+  leaveCommunity,
   deleteCommunity,
 };
