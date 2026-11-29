@@ -127,9 +127,54 @@ const remove = async (req, res) => {
   }
 };
 
+const join = async (req, res) => {
+  try {
+    const community = await communityService.getCommunityById(communityId);
+    if (!community) {
+      return res.status(404).json({ error: 'Community not found' });
+    }
+
+    if (community.visibility === 'private') {
+      return res.status(403).json({ error: 'This community is private' });
+    }
+
+    await communityService.joinCommunity(req.session.userId, communityId);
+    return res.status(200).json({ message: 'Joined community' });
+  } catch (err) {
+    console.error('Error joining community:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+const leave = async (req, res) => {
+  try {
+    const community = await communityService.getCommunityById(communityId);
+    if (!community) {
+      return res.status(404).json({ error: 'Community not found' });
+    }
+
+    // the owner cant leave
+    if (community.creator_id === req.session.userId) {
+      return res.status(403).json({ error: 'The owner cannot leave their own community' });
+    }
+
+    const left = await communityService.leaveCommunity(req.session.userId, communityId);
+    if (!left) {
+      return res.status(404).json({ error: 'You are not a member of this community' });
+    }
+
+    return res.status(200).json({ message: 'Left community' });
+  } catch (err) {
+    console.error('Error leaving community:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 module.exports = {
   create,
   getById,
   update,
   remove,
+  join,
+  leave,
 };
