@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
+const requireAuth = require('./requireAuth');
 
 const router = express.Router();
 
@@ -48,6 +49,24 @@ router.post('/login', async (req, res) => {
   const { password_hash, ...user } = row;
   await startSession(req, user.user_id);
   res.json({ user });
+});
+
+// GET /auth/me  -> the logged-in user, so the frontend knows who is logged in after a page refresh
+router.get('/me', requireAuth, async (req, res) => {
+  const { rows } = await db.query(`SELECT ${USER_FIELDS} FROM users WHERE user_id = $1`, [req.session.userId]);
+  if (!rows[0]) {
+    // the session points at a user that no longer exists, so throw the session away
+    await new Promise((resolve) => req.session.destroy(resolve));
+    return res.status(401).json({ error: 'Not logged in' });
+  }
+  res.json({ user: rows[0] });
+});
+
+// POST /auth/logout  -> deletes the session from the database and clears the cookie
+router.post('/logout', async (req, res) => {
+  await new Promise((resolve, reject) => req.session.destroy((err) => (err ? reject(err) : resolve())));
+  res.clearCookie('connect.sid');
+  res.json({ message: 'Logged out' });
 });
 
 module.exports = router;
