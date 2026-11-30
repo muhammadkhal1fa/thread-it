@@ -129,6 +129,11 @@ const remove = async (req, res) => {
 
 const join = async (req, res) => {
   try {
+    const communityId = Number(req.params.id);
+    if (!Number.isInteger(communityId)) {
+      return res.status(400).json({ error: 'Invalid community ID' });
+    }
+
     const community = await communityService.getCommunityById(communityId);
     if (!community) {
       return res.status(404).json({ error: 'Community not found' });
@@ -148,6 +153,11 @@ const join = async (req, res) => {
 
 const leave = async (req, res) => {
   try {
+    const communityId = Number(req.params.id);
+    if (!Number.isInteger(communityId)) {
+      return res.status(400).json({ error: 'Invalid community ID' });
+    }
+
     const community = await communityService.getCommunityById(communityId);
     if (!community) {
       return res.status(404).json({ error: 'Community not found' });
