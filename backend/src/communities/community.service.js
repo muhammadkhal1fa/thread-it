@@ -131,8 +131,31 @@ const isModerator = async (userId, communityId) => {
   return result.rows.length > 0;
 };
 
+// sets a member's role to 'member' or 'moderator' returns false if they aren't a member
+const setMemberRole = async (userId, communityId, role) => {
+  const result = await pool.query(
+    `UPDATE community_members SET role = $1 WHERE user_id = $2 AND community_id = $3`,
+    [role, userId, communityId],
+  );
+  return result.rowCount > 0;
+};
+
+const listModerators = async (communityId) => {
+  const result = await pool.query(
+    `SELECT u.user_id, u.username, u.displayname
+     FROM community_members m JOIN users u ON u.user_id = m.user_id
+     WHERE m.community_id = $1 AND m.role = 'moderator'
+     ORDER BY m.joined_at`,
+    [communityId],
+  );
+  return result.rows;
+};
+
+
 module.exports = {
   createCommunity,
+  setMemberRole,
+  listModerators,
   getCommunityById,
   isMember,
   isModerator,
