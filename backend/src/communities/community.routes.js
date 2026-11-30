@@ -11,8 +11,10 @@ router.put('/:id', requireAuth, communityController.update);
 router.delete('/:id', requireAuth, communityController.remove);
 router.post('/:id/join', requireAuth, communityController.join);
 router.delete('/:id/leave', requireAuth, communityController.leave);
-router.get('/:id/moderators', communityController.listModerators);
-router.post('/:id/moderators/:userId', requireAuth, communityController.addModerator);
-router.delete('/:id/moderators/:userId', requireAuth, communityController.removeModerator);
+router.get('/:id/rules', communityController.listRules);
+router.post('/:id/rules', requireAuth, communityController.createRule);
+router.patch('/:id/rules/:ruleId', requireAuth, communityController.updateRule);
+router.put('/:id/rules/:ruleId', requireAuth, communityController.updateRule);
+router.delete('/:id/rules/:ruleId', requireAuth, communityController.removeRule);
 
 module.exports = router;

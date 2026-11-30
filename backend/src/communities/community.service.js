@@ -125,39 +125,69 @@ const isModerator = async (userId, communityId) => {
   const result = await pool.query(
     `SELECT 1 FROM communities WHERE community_id = $1 AND creator_id = $2
      UNION
-     SELECT 1 FROM community_members WHERE community_id = $1 AND user_id = $2 AND role = 'moderator'
-     UNION
-     SELECT 1 FROM users WHERE user_id = $2 AND role = 'admin'`, 
+     SELECT 1 FROM community_members WHERE community_id = $1 AND user_id = $2 AND role = 'moderator'`,
     [communityId, userId],
   );
   return result.rows.length > 0;
 };
 
-// sets a member's role to 'member' or 'moderator' returns false if they aren't a member
-const setMemberRole = async (userId, communityId, role) => {
+const listCommunityRules = async (communityId) => {
   const result = await pool.query(
-    `UPDATE community_members SET role = $1 WHERE user_id = $2 AND community_id = $3`,
-    [role, userId, communityId],
-  );
-  return result.rowCount > 0;
-};
-
-const listModerators = async (communityId) => {
-  const result = await pool.query(
-    `SELECT u.user_id, u.username, u.displayname
-     FROM community_members m JOIN users u ON u.user_id = m.user_id
-     WHERE m.community_id = $1 AND m.role = 'moderator'
-     ORDER BY m.joined_at`,
+    `SELECT rule_id, community_id, title, description, position, created_at, updated_at
+     FROM community_rules
+     WHERE community_id = $1
+     ORDER BY position ASC, rule_id ASC`,
     [communityId],
   );
   return result.rows;
 };
 
+const createCommunityRule = async (communityId, { title, description, position }) => {
+  const result = await pool.query(
+    `INSERT INTO community_rules (community_id, title, description, position)
+     VALUES ($1, $2, $3, $4)
+     RETURNING rule_id, community_id, title, description, position, created_at, updated_at`,
+    [communityId, title, description ?? null, position ?? 0],
+  );
+  return result.rows[0];
+};
+
+const updateCommunityRule = async (communityId, ruleId, updates) => {
+  const allowedFields = ["title", "description", "position"];
+  const setClauses = [];
+  const values = [];
+
+  allowedFields.forEach((field) => {
+    if (updates[field] !== undefined) {
+      values.push(updates[field]);
+      setClauses.push(`${field} = $${values.length}`);
+    }
+  });
+
+  setClauses.push(`updated_at = NOW()`);
+  values.push(communityId, ruleId);
+  const result = await pool.query(
+    `UPDATE community_rules
+     SET ${setClauses.join(", ")}
+     WHERE community_id = $${values.length - 1} AND rule_id = $${values.length}
+     RETURNING rule_id, community_id, title, description, position, created_at, updated_at`,
+    values,
+  );
+  return result.rows[0] || null;
+};
+
+const deleteCommunityRule = async (communityId, ruleId) => {
+  const result = await pool.query(
+    `DELETE FROM community_rules
+     WHERE community_id = $1 AND rule_id = $2
+     RETURNING rule_id`,
+    [communityId, ruleId],
+  );
+  return result.rowCount > 0;
+};
 
 module.exports = {
   createCommunity,
-  setMemberRole,
-  listModerators,
   getCommunityById,
   isMember,
   isModerator,
@@ -165,4 +195,8 @@ module.exports = {
   joinCommunity,
   leaveCommunity,
   deleteCommunity,
+  listCommunityRules,
+  createCommunityRule,
+  updateCommunityRule,
+  deleteCommunityRule,
 };

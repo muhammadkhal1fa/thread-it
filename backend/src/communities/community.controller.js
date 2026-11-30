@@ -1,5 +1,4 @@
 const communityService = require('./community.service');
-const { isAdmin } = require('../auth/requireAdmin');
 
 const VALID_VISIBILITIES = ['public', 'private'];
 
@@ -74,19 +73,11 @@ const update = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
-    const { name, description, category, visibility, rules } = req.body;
-
-    // owner can change everything but mods can change description, category and rules
-    const isOwner = existing.creator_id === req.session.userId;
-    if (!isOwner) {
-      if (!(await communityService.isModerator(req.session.userId, communityId))) {
-        return res.status(403).json({ error: 'Forbidden: Only the owner or a moderator can update settings' });
-      }
-      if (name !== undefined || visibility !== undefined) {
-        return res.status(403).json({ error: 'Forbidden: Only the owner can change the name or visibility' });
-      }
+    if (existing.creator_id !== req.session.userId) {
+      return res.status(403).json({ error: 'Forbidden: Only the community owner can update settings' });
     }
 
+    const { name, description, category, visibility, rules } = req.body;
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
       return res.status(400).json({ error: 'Community name cannot be empty' });
     }
@@ -124,8 +115,8 @@ const remove = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
-    if (existing.creator_id !== req.session.userId && !(await isAdmin(req.session.userId))) {
-      return res.status(403).json({ error: 'Forbidden: Only the community owner or an admin can delete this community' });
+    if (existing.creator_id !== req.session.userId) {
+      return res.status(403).json({ error: 'Forbidden: Only the community owner can delete this community' });
     }
 
     await communityService.deleteCommunity(communityId);
@@ -189,89 +180,149 @@ const leave = async (req, res) => {
   }
 };
 
-const getOwnedCommunity = async (req, res) => {
+const validateRulePosition = (position) => {
+  return position === undefined || (Number.isInteger(position) && position >= 0);
+};
+
+const canReadRules = async (req, community) => {
+  if (community.visibility !== 'private') return true;
+  return communityService.isMember(req.session?.userId, community.community_id);
+};
+
+const parseCommunityAndRuleIds = (req, res) => {
   const communityId = Number(req.params.id);
+  const ruleId = req.params.ruleId === undefined ? null : Number(req.params.ruleId);
+
   if (!Number.isInteger(communityId)) {
     res.status(400).json({ error: 'Invalid community ID' });
     return null;
   }
-  const community = await communityService.getCommunityById(communityId);
-  if (!community) {
-    res.status(404).json({ error: 'Community not found' });
+  if (req.params.ruleId !== undefined && !Number.isInteger(ruleId)) {
+    res.status(400).json({ error: 'Invalid rule ID' });
     return null;
   }
-  if (community.creator_id !== req.session.userId) {
-    res.status(403).json({ error: 'Forbidden: Only the community owner can do this' });
-    return null;
-  }
-  return community;
+  return { communityId, ruleId };
 };
 
-// GET communities/:id/moderators
-const listModerators = async (req, res) => {
+const listRules = async (req, res) => {
   try {
-    const communityId = Number(req.params.id);
-    if (!Number.isInteger(communityId)) {
-      return res.status(400).json({ error: 'Invalid community ID' });
-    }
-    const community = await communityService.getCommunityById(communityId);
+    const ids = parseCommunityAndRuleIds(req, res);
+    if (!ids) return;
+
+    const community = await communityService.getCommunityById(ids.communityId);
     if (!community) {
       return res.status(404).json({ error: 'Community not found' });
     }
-    if (community.visibility === 'private' && !(await communityService.isMember(req.session.userId, communityId))) {
-      return res.status(403).json({ error: 'This community is private' });
+    if (!(await canReadRules(req, community))) {
+      return res.status(403).json({ error: 'Only community members can view these rules' });
     }
 
-    const moderators = await communityService.listModerators(communityId);
-    return res.status(200).json({ owner_id: community.creator_id, moderators });
+    const rules = await communityService.listCommunityRules(ids.communityId);
+    return res.status(200).json(rules);
   } catch (err) {
+    console.error('Error listing community rules:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
-// POST /communities/:id/moderators/:userId   (owner only and user must be a member)
-const addModerator = async (req, res) => {
+const createRule = async (req, res) => {
   try {
-    const community = await getOwnedCommunity(req, res);
-    if (!community) return;
+    const ids = parseCommunityAndRuleIds(req, res);
+    if (!ids) return;
 
-    const userId = Number(req.params.userId);
-    if (!Number.isInteger(userId)) {
-      return res.status(400).json({ error: 'Invalid user ID' });
+    const community = await communityService.getCommunityById(ids.communityId);
+    if (!community) {
+      return res.status(404).json({ error: 'Community not found' });
     }
-    if (userId === community.creator_id) {
-      return res.status(400).json({ error: 'The owner already has full permissions' });
+    if (!(await communityService.isModerator(req.session.userId, ids.communityId))) {
+      return res.status(403).json({ error: 'Only the community owner or moderators can create rules' });
     }
 
-    const updated = await communityService.setMemberRole(userId, community.community_id, 'moderator');
-    if (!updated) {
-      return res.status(404).json({ error: 'That user is not a member of this community' });
+    const { title, description, position } = req.body;
+    if (typeof title !== 'string' || !title.trim()) {
+      return res.status(400).json({ error: 'Rule title is required' });
     }
-    return res.status(200).json({ message: 'Moderator added' });
+    if (description !== undefined && description !== null && typeof description !== 'string') {
+      return res.status(400).json({ error: 'Rule description must be a string' });
+    }
+    if (!validateRulePosition(position)) {
+      return res.status(400).json({ error: 'Rule position must be a non-negative integer' });
+    }
+
+    const rule = await communityService.createCommunityRule(ids.communityId, {
+      title: title.trim(),
+      description,
+      position,
+    });
+    return res.status(201).json(rule);
   } catch (err) {
+    console.error('Error creating community rule:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
-// DELETE /communities/:id/moderators/:userId   
-const removeModerator = async (req, res) => {
+const updateRule = async (req, res) => {
   try {
-    const community = await getOwnedCommunity(req, res);
-    if (!community) return;
-    const userId = Number(req.params.userId);
-    if (!Number.isInteger(userId)) {
-      return res.status(400).json({ error: 'Invalid user ID' });
+    const ids = parseCommunityAndRuleIds(req, res);
+    if (!ids) return;
+
+    const community = await communityService.getCommunityById(ids.communityId);
+    if (!community) {
+      return res.status(404).json({ error: 'Community not found' });
     }
-    const updated = await communityService.setMemberRole(userId, community.community_id, 'member');
+    if (!(await communityService.isModerator(req.session.userId, ids.communityId))) {
+      return res.status(403).json({ error: 'Only the community owner or moderators can update rules' });
+    }
+
+    const { title, description, position } = req.body;
+    if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
+      return res.status(400).json({ error: 'Rule title cannot be empty' });
+    }
+    if (description !== undefined && description !== null && typeof description !== 'string') {
+      return res.status(400).json({ error: 'Rule description must be a string' });
+    }
+    if (!validateRulePosition(position)) {
+      return res.status(400).json({ error: 'Rule position must be a non-negative integer' });
+    }
+
+    const updated = await communityService.updateCommunityRule(ids.communityId, ids.ruleId, {
+      title: title?.trim(),
+      description,
+      position,
+    });
     if (!updated) {
-      return res.status(404).json({ error: 'That user is not a member of this community' });
+      return res.status(404).json({ error: 'Community rule not found' });
     }
-    return res.status(200).json({ message: 'Moderator removed' });
+    return res.status(200).json(updated);
   } catch (err) {
+    console.error('Error updating community rule:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
+const removeRule = async (req, res) => {
+  try {
+    const ids = parseCommunityAndRuleIds(req, res);
+    if (!ids) return;
+
+    const community = await communityService.getCommunityById(ids.communityId);
+    if (!community) {
+      return res.status(404).json({ error: 'Community not found' });
+    }
+    if (!(await communityService.isModerator(req.session.userId, ids.communityId))) {
+      return res.status(403).json({ error: 'Only the community owner or moderators can delete rules' });
+    }
+
+    const deleted = await communityService.deleteCommunityRule(ids.communityId, ids.ruleId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Community rule not found' });
+    }
+    return res.status(204).send();
+  } catch (err) {
+    console.error('Error deleting community rule:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
 
 module.exports = {
   create,
@@ -280,7 +331,8 @@ module.exports = {
   remove,
   join,
   leave,
-  listModerators,
-  addModerator,
-  removeModerator,
+  listRules,
+  createRule,
+  updateRule,
+  removeRule,
 };
