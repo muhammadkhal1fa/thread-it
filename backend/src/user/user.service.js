@@ -14,7 +14,7 @@ const getPublicProfile = async (userId) => {
 const getOwnProfile = async (userId) => {
   const { rows } = await db.query(
     `SELECT user_id, email, username, displayname, dob, pfp, karma,
-            contributions, posts, comments, created_at
+            contributions, posts, comments, role, created_at
      FROM users
      WHERE user_id = $1`,
     [userId],
@@ -44,7 +44,7 @@ const updateProfile = async (userId, updates) => {
      SET ${setClauses.join(', ')}
      WHERE user_id = $${values.length}
      RETURNING user_id, email, username, displayname, dob, pfp, karma,
-               contributions, posts, comments, created_at`,
+               contributions, posts, comments, role, created_at`,
     values,
   );
   return rows[0] || null;

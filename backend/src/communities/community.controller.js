@@ -1,4 +1,5 @@
 const communityService = require('./community.service');
+const { isAdmin } = require('../auth/requireAdmin');
 
 const VALID_VISIBILITIES = ['public', 'private'];
 
@@ -123,8 +124,8 @@ const remove = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
-    if (existing.creator_id !== req.session.userId) {
-      return res.status(403).json({ error: 'Forbidden: Only the community owner can delete this community' });
+    if (existing.creator_id !== req.session.userId && !(await isAdmin(req.session.userId))) {
+      return res.status(403).json({ error: 'Forbidden: Only the community owner or an admin can delete this community' });
     }
 
     await communityService.deleteCommunity(communityId);

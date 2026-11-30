@@ -2,6 +2,7 @@
     CREATE TYPE post_tag AS ENUM ('Spoiler', 'Brand affiliate', 'NSFW');
     CREATE TYPE community_visibility AS ENUM ('public', 'private');
     CREATE TYPE community_role AS ENUM ('member', 'moderator');  --the owner is communities.creator_id
+    CREATE TYPE platform_role AS ENUM ('user', 'admin');  --platform role
 
 
 --users TAble
@@ -17,6 +18,7 @@
         contributions INT NOT NULL DEFAULT 0,
         posts INT NOT NULL DEFAULT 0,
         comments INT NOT NULL DEFAULT 0,
+        role platform_role NOT NULL DEFAULT 'user',
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
