@@ -7,7 +7,6 @@ const db = require('./config/db');
 const authRoutes = require('./auth/auth');
 const communityRoutes = require('./communities/community.routes');
 const voteRoutes = require('./votes/vote.routes');
-const userRoutes = require('./user/user.routes');
 
 if (!process.env.SESSION_SECRET) {
   throw new Error('SESSION_SECRET must be set in the project root .env file');
@@ -26,7 +25,6 @@ app.use(session({
 app.use('/auth', authRoutes);
 app.use('/communities', communityRoutes);
 app.use('/posts', voteRoutes);
-app.use('/users', userRoutes);
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => console.log(`server running on port ${port}`));
