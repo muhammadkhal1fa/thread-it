@@ -1,0 +1,145 @@
+const pool = require("../config/db"); //load db connection
+
+const createPost = async ({
+  communityId,
+  authorId,
+  title,
+  body,
+  flair,
+  tag,
+  image,
+  video,
+}) => {
+  const client = await pool.connect(); //use one connection and name it client
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `INSERT INTO posts (community_id, author_id, title, body, flair, tag, image, video)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [
+        communityId,
+        authorId,
+        title,
+        body ?? null,
+        flair ?? null,
+        tag ?? null,
+        image ?? null,
+        video ?? null,
+      ],
+    );
+
+    await client.query(
+      //increment the users number of posts
+      `UPDATE users SET posts = posts + 1 WHERE user_id = $1`,
+      [authorId],
+    );
+
+    await client.query("COMMIT"); //commit both user update and post cretion
+    return result.rows[0];
+  } catch (err) {
+    await client.query("ROLLBACK"); //incase of error rollback
+    throw err;
+  } finally {
+    client.release(); //return connection
+  }
+};
+
+const getPostById = async (postId) => {
+  //join user, posts, comunities and return the post
+  const result = await pool.query(
+    `SELECT p.*, u.username AS author_username, c.name AS community_name, c.visibility
+     FROM posts p
+     JOIN users u ON u.user_id = p.author_id
+     JOIN communities c ON c.community_id = p.community_id
+     WHERE p.post_id = $1 AND p.is_removed = FALSE`,
+    [postId],
+  );
+  return result.rows[0] || null;
+};
+
+const SORT_OPTIONS = {
+  new: "p.date_of_publish DESC",
+  old: "p.date_of_publish ASC",
+  top: "(p.upvotes - p.downvotes) DESC, p.date_of_publish DESC",
+  hot: `LOG(GREATEST(ABS(p.upvotes - p.downvotes), 1))
+      + (CASE WHEN p.upvotes - p.downvotes < 0 THEN -1 ELSE 1 END)
+      * (EXTRACT(EPOCH FROM p.date_of_publish) - 1134028003) / 45000 DESC`,
+};
+
+const getPostsByCommunity = async (communityId, sort, limit, offset) => {
+  const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.new;
+
+  const result = await pool.query(
+    `SELECT p.*, u.username AS author_username, (p.upvotes - p.downvotes) AS score
+     FROM posts p
+     JOIN users u ON u.user_id = p.author_id
+     WHERE p.community_id = $1 AND p.is_removed = FALSE
+     ORDER BY ${orderBy}, p.post_id DESC
+     LIMIT $2 OFFSET $3`,
+    [communityId, limit, offset],
+  );
+  return result.rows;
+};
+
+//edit only the fields that were sent
+const updatePost = async (postId, updates) => {
+  const allowedFields = ["body", "flair", "tag"];
+  const setClauses = []; //holds the placeholders like $1 ,$2
+  const values = []; //holds acc vals
+
+  allowedFields.forEach((field) => {
+    if (updates[field] !== undefined) {
+      //check if user sent thisfielf
+      values.push(updates[field]); //add the value
+      setClauses.push(`${field} = $${values.length}`); //add field $N
+    }
+  });
+
+  values.push(postId); //add post id at the end
+  const result = await pool.query(
+    `UPDATE posts
+     SET ${setClauses.join(", ")}, updated_at = NOW()  
+     WHERE post_id = $${values.length}
+     RETURNING *`,
+    values,
+  ); //body = $1, tag = $2 joined with ,
+  return result.rows[0] || null;
+};
+
+//author deletes their own post and lower their post count
+const deletePost = async (postId, authorId) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`DELETE FROM posts WHERE post_id = $1`, [postId]);
+    await client.query(
+      `UPDATE users SET posts = GREATEST(posts - 1, 0) WHERE user_id = $1`,
+      [authorId],
+    ); // decrement post but never go below 0
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+//moderator removes a post hide it but keep the record
+const removePost = async (postId) => {
+  await pool.query(`UPDATE posts SET is_removed = TRUE WHERE post_id = $1`, [
+    postId,
+  ]);
+};
+//removed posts from mods get flagged with is removed but dont actually get removed from db
+module.exports = {
+  createPost,
+  getPostById,
+  getPostsByCommunity,
+  SORT_OPTIONS,
+  updatePost,
+  deletePost,
+  removePost,
+};

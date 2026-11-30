@@ -1,15 +1,29 @@
-const pool = require('../config/db');
+const pool = require("../config/db");
 
-const createCommunity = async ({ creatorId, name, description, category, visibility = 'public', rules }) => {
+const createCommunity = async ({
+  creatorId,
+  name,
+  description,
+  category,
+  visibility = "public",
+  rules,
+}) => {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query("BEGIN");
 
     const communityRes = await client.query(
       `INSERT INTO communities (creator_id, name, description, category, visibility, rules)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [creatorId, name, description ?? null, category ?? null, visibility, rules ?? null]
+      [
+        creatorId,
+        name,
+        description ?? null,
+        category ?? null,
+        visibility,
+        rules ?? null,
+      ],
     );
     const community = communityRes.rows[0];
 
@@ -17,13 +31,13 @@ const createCommunity = async ({ creatorId, name, description, category, visibil
     await client.query(
       `INSERT INTO community_members (user_id, community_id)
        VALUES ($1, $2)`,
-      [creatorId, community.community_id]
+      [creatorId, community.community_id],
     );
 
-    await client.query('COMMIT');
+    await client.query("COMMIT");
     return community;
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query("ROLLBACK");
     throw err;
   } finally {
     client.release();
@@ -33,7 +47,7 @@ const createCommunity = async ({ creatorId, name, description, category, visibil
 const getCommunityById = async (communityId) => {
   const result = await pool.query(
     `SELECT * FROM communities WHERE community_id = $1`,
-    [communityId]
+    [communityId],
   );
   return result.rows[0] || null;
 };
@@ -42,13 +56,19 @@ const isMember = async (userId, communityId) => {
   if (!userId) return false;
   const result = await pool.query(
     `SELECT 1 FROM community_members WHERE user_id = $1 AND community_id = $2`,
-    [userId, communityId]
+    [userId, communityId],
   );
   return result.rows.length > 0;
 };
 
 const updateCommunity = async (communityId, updates) => {
-  const allowedFields = ['name', 'description', 'category', 'visibility', 'rules'];
+  const allowedFields = [
+    "name",
+    "description",
+    "category",
+    "visibility",
+    "rules",
+  ];
   const setClauses = [];
   const values = [];
 
@@ -66,10 +86,10 @@ const updateCommunity = async (communityId, updates) => {
   values.push(communityId);
   const result = await pool.query(
     `UPDATE communities
-     SET ${setClauses.join(', ')}
+     SET ${setClauses.join(", ")}
      WHERE community_id = $${values.length}
      RETURNING *`,
-    values
+    values,
   );
   return result.rows[0] || null;
 };
@@ -79,7 +99,7 @@ const joinCommunity = async (userId, communityId) => {
     `INSERT INTO community_members (user_id, community_id)
      VALUES ($1, $2)
      ON CONFLICT DO NOTHING`,
-    [userId, communityId]
+    [userId, communityId],
   );
 };
 
@@ -87,7 +107,7 @@ const joinCommunity = async (userId, communityId) => {
 const leaveCommunity = async (userId, communityId) => {
   const result = await pool.query(
     `DELETE FROM community_members WHERE user_id = $1 AND community_id = $2`,
-    [userId, communityId]
+    [userId, communityId],
   );
   return result.rowCount > 0;
 };
@@ -95,15 +115,27 @@ const leaveCommunity = async (userId, communityId) => {
 const deleteCommunity = async (communityId) => {
   const result = await pool.query(
     `DELETE FROM communities WHERE community_id = $1 RETURNING community_id`,
-    [communityId]
+    [communityId],
   );
   return result.rowCount > 0;
+};
+
+const isModerator = async (userId, communityId) => {
+  if (!userId) return false;
+  const result = await pool.query(
+    `SELECT 1 FROM communities WHERE community_id = $1 AND creator_id = $2
+     UNION
+     SELECT 1 FROM community_members WHERE community_id = $1 AND user_id = $2 AND role = 'moderator'`,
+    [communityId, userId],
+  );
+  return result.rows.length > 0;
 };
 
 module.exports = {
   createCommunity,
   getCommunityById,
   isMember,
+  isModerator,
   updateCommunity,
   joinCommunity,
   leaveCommunity,
