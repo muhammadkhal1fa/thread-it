@@ -1,6 +1,7 @@
 --custom enum type for post tags and community visibility
     CREATE TYPE post_tag AS ENUM ('Spoiler', 'Brand affiliate', 'NSFW');
     CREATE TYPE community_visibility AS ENUM ('public', 'private');
+    CREATE TYPE community_role AS ENUM ('member', 'moderator');  --the owner is communities.creator_id
 
 
 --users TAble
@@ -75,6 +76,7 @@
     CREATE TABLE community_members (
         user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
         community_id INT NOT NULL REFERENCES communities(community_id) ON DELETE CASCADE,
+        role community_role NOT NULL DEFAULT 'member',
         joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (user_id, community_id)--also composite Primary Key
     );
