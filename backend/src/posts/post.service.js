@@ -1,4 +1,5 @@
 const pool = require("../config/db"); //load db connection
+const communityService = require("../communities/community.service");
 
 const createPost = async ({
   communityId,
