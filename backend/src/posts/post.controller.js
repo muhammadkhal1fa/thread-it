@@ -90,14 +90,8 @@ const getById = async (req, res) => {
     }
 
     //private community only members can see it
-    if (post.visibility === "private") {
-      const member = await communityService.isMember(
-        req.session.userId,
-        post.community_id,
-      );
-      if (!member) {
-        return res.status(404).json({ error: "Post not found" }); //we send 404 not 403 so outsiders cant tell the post exists
-      }
+    if (!(await postService.canViewPost(req.session.userId, post))) { //refreshed by yahia
+      return res.status(404).json({ error: "Post not found" }); //we send 404 
     }
 
     return res.status(200).json(post);

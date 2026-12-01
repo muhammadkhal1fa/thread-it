@@ -1,4 +1,5 @@
 const pool = require("../config/db"); //load db connection
+const communityService = require("../communities/community.service");
 
 const createPost = async ({
   communityId,
@@ -133,6 +134,13 @@ const removePost = async (postId) => {
     postId,
   ]);
 };
+
+const canViewPost = async (userId, post) => {
+  if (post.visibility === 'public') return true;
+  return communityService.isMember(userId, post.community_id);
+};
+
+
 //removed posts from mods get flagged with is removed but dont actually get removed from db
 module.exports = {
   createPost,
@@ -142,4 +150,5 @@ module.exports = {
   updatePost,
   deletePost,
   removePost,
+  canViewPost,
 };
