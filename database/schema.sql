@@ -51,19 +51,30 @@
         downvotes INT NOT NULL DEFAULT 0,
         is_removed BOOLEAN NOT NULL DEFAULT FALSE,
         date_of_publish TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ
+        updated_at TIMESTAMPTZ,
+    --threads and replies, yahia
+        last_comment_id INT NOT NULL DEFAULT 0,  --next comment number for this post
+        comment_count INT NOT NULL DEFAULT 0,
+        thread_count INT NOT NULL DEFAULT 0      --number of top level comments
     );
 
 --comments Table 
     CREATE TABLE comments (
-        comment_id SERIAL PRIMARY KEY,
         post_id INT NOT NULL REFERENCES posts(post_id) ON DELETE CASCADE,
-        author_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-        parent_comment_id INT REFERENCES comments(comment_id) ON DELETE CASCADE,
+        comment_id INT NOT NULL,              --1, 2, 3... per post
+        parent_comment_id INT,                --NULL = top-level comment
+        thread_id INT NOT NULL,               --the top-level comment this belongs to
+        depth SMALLINT NOT NULL DEFAULT 0,    --0 = top-level, 1 = reply, 2 = reply to reply...
+        author_id INT REFERENCES users(user_id) ON DELETE SET NULL,
         body TEXT NOT NULL,
+        reply_count INT NOT NULL DEFAULT 0,
+        is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
         is_removed BOOLEAN NOT NULL DEFAULT FALSE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ
+        updated_at TIMESTAMPTZ,
+
+        PRIMARY KEY (post_id, comment_id),
+        FOREIGN KEY (post_id, parent_comment_id) REFERENCES comments(post_id, comment_id) ON DELETE CASCADE
     );
 
 --post_votes Table 
@@ -72,6 +83,16 @@
         post_id INT NOT NULL REFERENCES posts(post_id) ON DELETE CASCADE,
         vote_type SMALLINT NOT NULL CHECK (vote_type IN (-1, 1)),
         PRIMARY KEY (user_id, post_id)  --Composite Primary Key
+    );
+
+--comment_votes Table
+    CREATE TABLE comment_votes (
+        user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        post_id INT NOT NULL,
+        comment_id INT NOT NULL,
+        vote_type SMALLINT NOT NULL CHECK (vote_type IN (-1, 1)),
+        PRIMARY KEY (user_id, post_id, comment_id),
+        FOREIGN KEY (post_id, comment_id) REFERENCES comments(post_id, comment_id) ON DELETE CASCADE
     );
 
 --community_members Table 

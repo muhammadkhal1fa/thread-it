@@ -34,21 +34,27 @@ VALUES
   (2, NULL, 'My personal weekend log: rewatching Season 4 and grinding ranked', NULL, NULL, 'Posting this directly to my profile.', NULL, NULL, 19, 0);
 
 --seed Comments
-INSERT INTO comments (post_id, author_id, parent_comment_id, body)
+--comment_id is per post, thread_id = the top-level comment, depth = how deep the reply is
+INSERT INTO comments (post_id, comment_id, parent_comment_id, thread_id, depth, author_id, body, reply_count)
 VALUES
   --Thread on Post 1 (Deadlock)
-  (1, 4, NULL, 'Extra Charge + Mystic Reach early gives you crazy grapple range before 10 minutes.'),
-  (1, 1, 1, 'Tried that last night—makes securing the mid-bridge souls way easier.'),
-  (1, 2, 2, 'Just watch out for Knockdown counters once the enemy team hits 3k souls.'),
-  (1, 1, 3, 'Good call, usually grab Debuff Remover right after.'),
+  (1, 1, NULL, 1, 0, 4, 'Extra Charge + Mystic Reach early gives you crazy grapple range before 10 minutes.', 1),
+  (1, 2, 1,    1, 1, 1, 'Tried that last night—makes securing the mid-bridge souls way easier.', 1),
+  (1, 3, 2,    1, 2, 2, 'Just watch out for Knockdown counters once the enemy team hits 3k souls.', 1),
+  (1, 4, 3,    1, 3, 1, 'Good call, usually grab Debuff Remover right after.', 0),
 
   --Thread on Post 2 (Game of Thrones)
-  (2, 1, NULL, 'Hardhome wins for me purely because nobody saw that ending coming.'),
-  (2, 3, 5, 'The dead silence as the boats rowed away gave me chills.'),
+  (2, 1, NULL, 1, 0, 1, 'Hardhome wins for me purely because nobody saw that ending coming.', 1),
+  (2, 2, 1,    1, 1, 3, 'The dead silence as the boats rowed away gave me chills.', 0),
 
-  --Thread on Post 3 (Clair Obscur Expedition 33)
-  (3, 4, NULL, 'The parry timing on multi-hit combos took me an hour to learn, worth every try.'),
-  (3, 2, NULL, 'Gustave and Lune synergize so well with that setup too, plus the soundtrack goes crazy.');
+  --Two threads on Post 3 (Clair Obscur Expedition 33)
+  (3, 1, NULL, 1, 0, 4, 'The parry timing on multi-hit combos took me an hour to learn, worth every try.', 0),
+  (3, 2, NULL, 2, 0, 2, 'Gustave and Lune synergize so well with that setup too, plus the soundtrack goes crazy.', 0);
+
+--post comment counters (must match the comments above)
+UPDATE posts SET last_comment_id = 4, comment_count = 4, thread_count = 1 WHERE post_id = 1;
+UPDATE posts SET last_comment_id = 2, comment_count = 2, thread_count = 1 WHERE post_id = 2;
+UPDATE posts SET last_comment_id = 2, comment_count = 2, thread_count = 2 WHERE post_id = 3;
 
 --seed Post Votes
 INSERT INTO post_votes (user_id, post_id, vote_type)
