@@ -1,4 +1,5 @@
 const communityService = require('./community.service');
+const { isAdmin } = require('../auth/requireAdmin');
 
 const VALID_VISIBILITIES = ['public', 'private'];
 
@@ -73,11 +74,19 @@ const update = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
-    if (existing.creator_id !== req.session.userId) {
-      return res.status(403).json({ error: 'Forbidden: Only the community owner can update settings' });
+    const { name, description, category, visibility, rules } = req.body;
+
+    // owner can change everything but mods can change description, category and rules
+    const isOwner = existing.creator_id === req.session.userId;
+    if (!isOwner) {
+      if (!(await communityService.isModerator(req.session.userId, communityId))) {
+        return res.status(403).json({ error: 'Forbidden: Only the owner or a moderator can update settings' });
+      }
+      if (name !== undefined || visibility !== undefined) {
+        return res.status(403).json({ error: 'Forbidden: Only the owner can change the name or visibility' });
+      }
     }
 
-    const { name, description, category, visibility, rules } = req.body;
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
       return res.status(400).json({ error: 'Community name cannot be empty' });
     }
@@ -115,8 +124,8 @@ const remove = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
-    if (existing.creator_id !== req.session.userId) {
-      return res.status(403).json({ error: 'Forbidden: Only the community owner can delete this community' });
+    if (existing.creator_id !== req.session.userId && !(await isAdmin(req.session.userId))) {
+      return res.status(403).json({ error: 'Forbidden: Only the community owner or an admin can delete this community' });
     }
 
     await communityService.deleteCommunity(communityId);
@@ -139,8 +148,13 @@ const join = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
+    //leave a request for the owner/moderators to approve
     if (community.visibility === 'private') {
-      return res.status(403).json({ error: 'This community is private' });
+      if (await communityService.isMember(req.session.userId, communityId)) {
+        return res.status(200).json({ message: 'Already a member' });
+      }
+      await communityService.requestToJoin(req.session.userId, communityId);
+      return res.status(202).json({ message: 'Join request sent' });
     }
 
     await communityService.joinCommunity(req.session.userId, communityId);
@@ -324,6 +338,181 @@ const removeRule = async (req, res) => {
   }
 };
 
+
+const getOwnedCommunity = async (req, res) => {
+  const communityId = Number(req.params.id);
+  if (!Number.isInteger(communityId)) {
+    res.status(400).json({ error: 'Invalid community ID' });
+    return null;
+  }
+  const community = await communityService.getCommunityById(communityId);
+  if (!community) {
+    res.status(404).json({ error: 'Community not found' });
+    return null;
+  }
+  if (community.creator_id !== req.session.userId) {
+    res.status(403).json({ error: 'Forbidden: Only the community owner can do this' });
+    return null;
+  }
+  return community;
+};
+
+// GET communities/:id/moderators
+const listModerators = async (req, res) => {
+  try {
+    const communityId = Number(req.params.id);
+    if (!Number.isInteger(communityId)) {
+      return res.status(400).json({ error: 'Invalid community ID' });
+    }
+    const community = await communityService.getCommunityById(communityId);
+    if (!community) {
+      return res.status(404).json({ error: 'Community not found' });
+    }
+    if (community.visibility === 'private' && !(await communityService.isMember(req.session.userId, communityId))) {
+      return res.status(403).json({ error: 'This community is private' });
+    }
+
+    const moderators = await communityService.listModerators(communityId);
+    return res.status(200).json({ owner_id: community.creator_id, moderators });
+  } catch (err) {
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// POST /communities/:id/moderators/:userId   (owner only and user must be a member)
+const addModerator = async (req, res) => {
+  try {
+    const community = await getOwnedCommunity(req, res);
+    if (!community) return;
+
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    if (userId === community.creator_id) {
+      return res.status(400).json({ error: 'The owner already has full permissions' });
+    }
+
+    const updated = await communityService.setMemberRole(userId, community.community_id, 'moderator');
+    if (!updated) {
+      return res.status(404).json({ error: 'That user is not a member of this community' });
+    }
+    return res.status(200).json({ message: 'Moderator added' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// DELETE /communities/:id/moderators/:userId   
+const removeModerator = async (req, res) => {
+  try {
+    const community = await getOwnedCommunity(req, res);
+    if (!community) return;
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    const updated = await communityService.setMemberRole(userId, community.community_id, 'member');
+    if (!updated) {
+      return res.status(404).json({ error: 'That user is not a member of this community' });
+    }
+    return res.status(200).json({ message: 'Moderator removed' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+
+//checks the user is its owner or a moderator and loads community
+const getModeratedCommunity = async (req, res) => {
+  const communityId = Number(req.params.id);
+  if (!Number.isInteger(communityId)) {
+    res.status(400).json({ error: 'Invalid community ID' });
+    return null;
+  }
+  const community = await communityService.getCommunityById(communityId);
+  if (!community) {
+    res.status(404).json({ error: 'Community not found' });
+    return null;
+  }
+  if (!(await communityService.isModerator(req.session.userId, communityId))) {
+    res.status(403).json({ error: 'Forbidden: Only the owner or a moderator can do this' });
+    return null;
+  }
+  return community;
+};
+
+// GET /communities/:id/requests   (owner/moderators)
+const listJoinRequests = async (req, res) => {
+  try {
+    const community = await getModeratedCommunity(req, res);
+    if (!community) return;
+
+    const requests = await communityService.listJoinRequests(community.community_id);
+    return res.status(200).json({ requests });
+  } catch (err) {
+    console.error('Error listing join requests:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// POST /communities/:id/requests/:userId/approve   (owner/moderators)
+const approveJoinRequest = async (req, res) => {
+  try {
+    const community = await getModeratedCommunity(req, res);
+    if (!community) return;
+
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    if (!(await communityService.approveJoinRequest(userId, community.community_id))) {
+      return res.status(404).json({ error: 'No pending request from that user' });
+    }
+    return res.status(200).json({ message: 'Request approved' });
+  } catch (err) {
+    console.error('Error approving join request:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// DELETE /communities/:id/requests/:userId   (owner/moderators reject a request)
+const rejectJoinRequest = async (req, res) => {
+  try {
+    const community = await getModeratedCommunity(req, res);
+    if (!community) return;
+
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    if (!(await communityService.deleteJoinRequest(userId, community.community_id))) {
+      return res.status(404).json({ error: 'No pending request from that user' });
+    }
+    return res.status(200).json({ message: 'Request rejected' });
+  } catch (err) {
+    console.error('Error rejecting join request:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// DELETE /communities/:id/request   (user cancels their own request)
+const cancelJoinRequest = async (req, res) => {
+  try {
+    const communityId = Number(req.params.id);
+    if (!Number.isInteger(communityId)) {
+      return res.status(400).json({ error: 'Invalid community ID' });
+    }
+    if (!(await communityService.deleteJoinRequest(req.session.userId, communityId))) {
+      return res.status(404).json({ error: 'You have no pending request for this community' });
+    }
+    return res.status(200).json({ message: 'Request cancelled' });
+  } catch (err) {
+    console.error('Error cancelling join request:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 module.exports = {
   create,
   getById,
@@ -335,4 +524,11 @@ module.exports = {
   createRule,
   updateRule,
   removeRule,
+  listModerators,
+  addModerator,
+  removeModerator,
+  listJoinRequests,
+  approveJoinRequest,
+  rejectJoinRequest,
+  cancelJoinRequest,
 };
