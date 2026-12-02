@@ -75,6 +75,7 @@ const sendMessage = async (req, res) => {
     }
 
     const message = await chatService.sendMessage(chatId, req.session.userId, body);
+    req.app.get('io').to(`chat_${chatId}`).emit('new message', message);
     return res.status(201).json({ message });
   } catch (err) {
     console.error('Error sending message:', err);
@@ -97,7 +98,7 @@ const deleteMessage = async (req, res) => {
     if (result.rowCount === 0) {
       return res.status(404).json({ error: 'Message not found or you are not the sender' });
     }
-
+    req.app.get('io').to(`chat_${chatId}`).emit('deleted message', { messageId });
     return res.status(200).json({ message: 'Message deleted successfully' });
   } catch (err) {
     console.error('Error deleting message:', err);
