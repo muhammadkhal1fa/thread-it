@@ -1,4 +1,5 @@
 const pool = require("../config/db"); //load db connection
+const redis = require('../config/cache');
 const communityService = require("../communities/community.service");
 
 const createPost = async ({
@@ -31,12 +32,13 @@ const createPost = async ({
       ],
     );
 
+
     await client.query(
       //increment the users number of posts
       `UPDATE users SET posts = posts + 1 WHERE user_id = $1`,
       [authorId],
     );
-
+    redis.invalidatePattern(`community_posts:${communityId}:*`);
     await client.query("COMMIT"); //commit both user update and post cretion
     return result.rows[0];
   } catch (err) {
@@ -72,18 +74,19 @@ const SORT_OPTIONS = {
 const getPostsByCommunity = async (communityId, sort, limit, offset) => {
   const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.new;
 
-  const result = await pool.query(
-    `SELECT p.*, u.username AS author_username, (p.upvotes - p.downvotes) AS score
-     FROM posts p
-     JOIN users u ON u.user_id = p.author_id
-     WHERE p.community_id = $1 AND p.is_removed = FALSE
-     ORDER BY ${orderBy}, p.post_id DESC
-     LIMIT $2 OFFSET $3`,
-    [communityId, limit, offset],
-  );
-  return result.rows;
-};
+  return redis.cached(`community_posts:${communityId}:${sort}:${limit}:${offset}`,60, async () => {
+    const result = await pool.query(
+      `SELECT p.*, u.username AS author_username, (p.upvotes - p.downvotes) AS score
+      FROM posts p
+      JOIN users u ON u.user_id = p.author_id
+      WHERE p.community_id = $1 AND p.is_removed = FALSE
+      ORDER BY ${orderBy}, p.post_id DESC
+      LIMIT $2 OFFSET $3`,
+      [communityId, limit, offset],
+    );
+  });
 
+};
 //edit only the fields that were sent
 const updatePost = async (postId, updates) => {
   const allowedFields = ["body", "flair", "tag"];
@@ -106,6 +109,7 @@ const updatePost = async (postId, updates) => {
      RETURNING *`,
     values,
   ); //body = $1, tag = $2 joined with ,
+  redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`); 
   return result.rows[0] || null;
 };
 
@@ -119,6 +123,7 @@ const deletePost = async (postId, authorId) => {
       `UPDATE users SET posts = GREATEST(posts - 1, 0) WHERE user_id = $1`,
       [authorId],
     ); // decrement post but never go below 0
+    redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`); 
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");
@@ -130,9 +135,10 @@ const deletePost = async (postId, authorId) => {
 
 //moderator removes a post hide it but keep the record
 const removePost = async (postId) => {
-  await pool.query(`UPDATE posts SET is_removed = TRUE WHERE post_id = $1`, [
+  result= await pool.query(`UPDATE posts SET is_removed = TRUE WHERE post_id = $1`, [
     postId,
   ]);
+  redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`); 
 };
 
 const canViewPost = async (userId, post) => {
