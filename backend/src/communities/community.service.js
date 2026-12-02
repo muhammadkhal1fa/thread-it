@@ -50,7 +50,8 @@ const getCommunityById = async (communityId) => {
     const result = await pool.query(
       `SELECT * FROM communities WHERE community_id = $1`,
       [communityId],
-    ) || null;
+    );
+    return result.rows[0] || null;
   });
 };
 
@@ -93,7 +94,7 @@ const updateCommunity = async (communityId, updates) => {
      RETURNING *`,
     values,
   );
-  redis.invalidate(`community:${communityId}`);
+  await redis.invalidate(`community:${communityId}`);
   return result.rows[0] || null;
 };
 
@@ -112,7 +113,7 @@ const leaveCommunity = async (userId, communityId) => {
     `DELETE FROM community_members WHERE user_id = $1 AND community_id = $2`,
     [userId, communityId],
   );
-  redis.invalidate(`community_moderators:${communityId}`);
+  await redis.invalidate(`community_moderators:${communityId}`);
   return result.rowCount > 0;
 };
 
@@ -121,9 +122,10 @@ const deleteCommunity = async (communityId) => {
     `DELETE FROM communities WHERE community_id = $1 RETURNING community_id`,
     [communityId],
   );
-  redis.invalidatePattern(`community_posts:${communityId}:*`);
-  redis.invalidate(`community:${communityId}`);
-  redis.invalidate(`community_moderators:${communityId}`);
+  await redis.invalidatePattern(`community_posts:${communityId}:*`);
+  await redis.invalidate(`community:${communityId}` );
+  await redis.invalidate(`community_moderators:${communityId}`);
+  await redis.invalidate(`community_rules:${communityId}`);
   return result.rowCount > 0;
 };
 
@@ -149,6 +151,7 @@ const listCommunityRules = async (communityId) => {
        ORDER BY position ASC, rule_id ASC`,
       [communityId],
     );
+    return result.rows;
   });
 };
 
@@ -159,7 +162,7 @@ const createCommunityRule = async (communityId, { title, description, position }
      RETURNING rule_id, community_id, title, description, position, created_at, updated_at`,
     [communityId, title, description ?? null, position ?? 0],
   );
-  redis.invalidate(`community_rules:${communityId}`);
+  await redis.invalidate(`community_rules:${communityId}`);
   return result.rows[0];
 };
 
@@ -184,7 +187,7 @@ const updateCommunityRule = async (communityId, ruleId, updates) => {
      RETURNING rule_id, community_id, title, description, position, created_at, updated_at`,
     values,
   );
-  redis.invalidate(`community_rules:${communityId}`);
+  await redis.invalidate(`community_rules:${communityId}`);
   return result.rows[0] || null;
 };
 
@@ -195,7 +198,7 @@ const deleteCommunityRule = async (communityId, ruleId) => {
      RETURNING rule_id`,
     [communityId, ruleId],
   );
-  redis.invalidate(`community_rules:${communityId}`);
+  await redis.invalidate(`community_rules:${communityId}`);
   return result.rowCount > 0;
 };
 
@@ -206,7 +209,7 @@ const setMemberRole = async (userId, communityId, role) => {
     `UPDATE community_members SET role = $1 WHERE user_id = $2 AND community_id = $3`,
     [role, userId, communityId],
   );
-  redis.invalidate(`community_moderators:${communityId}`);
+  await redis.invalidate(`community_moderators:${communityId}`);
   return result.rowCount > 0;
 };
 
@@ -219,6 +222,7 @@ const listModerators = async (communityId) => {
        ORDER BY m.joined_at`,
       [communityId],
     );
+    return result.rows;
   });
 };
 

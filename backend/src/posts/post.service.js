@@ -38,8 +38,8 @@ const createPost = async ({
       `UPDATE users SET posts = posts + 1 WHERE user_id = $1`,
       [authorId],
     );
-    redis.invalidatePattern(`community_posts:${communityId}:*`);
     await client.query("COMMIT"); //commit both user update and post cretion
+    await redis.invalidatePattern(`community_posts:${communityId}:*`);
     return result.rows[0];
   } catch (err) {
     await client.query("ROLLBACK"); //incase of error rollback
@@ -84,6 +84,7 @@ const getPostsByCommunity = async (communityId, sort, limit, offset) => {
       LIMIT $2 OFFSET $3`,
       [communityId, limit, offset],
     );
+    return result.rows;
   });
 
 };
@@ -109,8 +110,9 @@ const updatePost = async (postId, updates) => {
      RETURNING *`,
     values,
   ); //body = $1, tag = $2 joined with ,
-  redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`); 
-  return result.rows[0] || null;
+  const post = result.rows[0] || null;
+  if (post) await redis.invalidatePattern(`community_posts:${post.community_id}:*`);
+  return post;
 };
 
 //author deletes their own post and lower their post count
@@ -118,13 +120,18 @@ const deletePost = async (postId, authorId) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query(`DELETE FROM posts WHERE post_id = $1`, [postId]);
+    const result = await client.query(
+      `DELETE FROM posts WHERE post_id = $1 RETURNING community_id`,
+      [postId],
+    );
     await client.query(
       `UPDATE users SET posts = GREATEST(posts - 1, 0) WHERE user_id = $1`,
       [authorId],
     ); // decrement post but never go below 0
-    redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`); 
     await client.query("COMMIT");
+    if (result.rows[0]) {
+      await redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`);
+    }
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -135,10 +142,13 @@ const deletePost = async (postId, authorId) => {
 
 //moderator removes a post hide it but keep the record
 const removePost = async (postId) => {
-  result= await pool.query(`UPDATE posts SET is_removed = TRUE WHERE post_id = $1`, [
-    postId,
-  ]);
-  redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`); 
+  const result = await pool.query(
+    `UPDATE posts SET is_removed = TRUE WHERE post_id = $1 RETURNING community_id`,
+    [postId],
+  );
+  if (result.rows[0]) {
+    await redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`);
+  }
 };
 
 const canViewPost = async (userId, post) => {
