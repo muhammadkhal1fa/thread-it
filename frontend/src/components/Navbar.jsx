@@ -5,7 +5,7 @@ export default function Navbar() {
     <header className="navbar">
       <a className="navbar-logo" href="/">thread-it</a>
 
-      <form className="navbar-search" role="search" onSubmit={(e) => e.preventDefault()}>
+      <form className="navbar-search" onSubmit={(e) => e.preventDefault()}>
         <img className="navbar-search-icon" src="/logo.png" alt="" />
         <input type="search" placeholder="Explore thread-it"/>
       </form>
@@ -13,7 +13,7 @@ export default function Navbar() {
       <nav className="navbar-actions">
         <button className="btn btn-grey">Sign Up</button>
         <button className="btn btn-primary">Log In</button>
-        <button className="navbar-more" aria-label="More options">•••</button>
+        <button className="navbar-more">•••</button>
       </nav>
     </header>
   )
