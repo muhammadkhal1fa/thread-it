@@ -14,6 +14,7 @@ export default function HomePage() {
         <div className="home-feed">
           <SortTabs />
         </div>
+        <Sidebar /> 
       </main>
     </div>
   )
