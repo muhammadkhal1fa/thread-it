@@ -1,7 +1,10 @@
 const postService = require("./post.service");
 const communityService = require("../communities/community.service");
 
-const VALID_TAGS = ["Spoiler", "hidden"];
+const MAX_TAG_MASK = 0b111;
+
+const isValidTagMask = (tag) =>
+  Number.isInteger(tag) && tag >= 0 && tag <= MAX_TAG_MASK;
 
 const create = async (req, res) => {
   try {
@@ -33,10 +36,10 @@ const create = async (req, res) => {
         .status(400)
         .json({ error: "Flair must be text 100 characters or less" });
     }
-    if (tag !== undefined && !VALID_TAGS.includes(tag)) {
+    if (tag !== undefined && tag !== null && !isValidTagMask(tag)) {
       return res
         .status(400)
-        .json({ error: `Tag must be one of: ${VALID_TAGS.join(", ")}` });
+        .json({ error: "Tag must be an integer bit mask from 0 to 7" });
     }
 
     // check the community exists
@@ -191,13 +194,17 @@ const update = async (req, res) => {
         .status(400)
         .json({ error: "Flair must be text 100 characters or less" });
     }
-    if (tag !== undefined && tag !== null && !VALID_TAGS.includes(tag)) {
+    if (tag !== undefined && tag !== null && !isValidTagMask(tag)) {
       return res
         .status(400)
-        .json({ error: `Tag must be one of: ${VALID_TAGS.join(", ")}` });
+        .json({ error: "Tag must be an integer bit mask from 0 to 7" });
     }
 
-    const updated = await postService.updatePost(postId, { body, flair, tag });
+    const updated = await postService.updatePost(postId, {
+      body,
+      flair,
+      tag: tag === null ? 0 : tag,
+    });
     return res.status(200).json(updated);
   } catch (err) {
     console.error("Error updating post:", err);

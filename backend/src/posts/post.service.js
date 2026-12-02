@@ -25,7 +25,7 @@ const createPost = async ({
         title,
         body ?? null,
         flair ?? null,
-        tag ?? null,
+        tag ?? 0,
         image ?? null,
         video ?? null,
       ],
