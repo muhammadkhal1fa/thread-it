@@ -27,7 +27,7 @@ const server = http.createServer(app); //wraps express app into http server
 const io = new Server(server); //socket.io server that wraps the http server
 app.set('io', io); // make the socket.io instance available to other modules
 
-sessionnn= session({
+const sessionnn= session({
   store: new PgSession({ pool: db }),
   secret: process.env.SESSION_SECRET,
   resave: false,
