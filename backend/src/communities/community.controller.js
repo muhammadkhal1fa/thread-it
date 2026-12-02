@@ -139,8 +139,13 @@ const join = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
+    //leave a request for the owner/moderators to approve
     if (community.visibility === 'private') {
-      return res.status(403).json({ error: 'This community is private' });
+      if (await communityService.isMember(req.session.userId, communityId)) {
+        return res.status(200).json({ message: 'Already a member' });
+      }
+      await communityService.requestToJoin(req.session.userId, communityId);
+      return res.status(202).json({ message: 'Join request sent' });
     }
 
     await communityService.joinCommunity(req.session.userId, communityId);
@@ -324,6 +329,62 @@ const removeRule = async (req, res) => {
   }
 };
 
+
+//checks the user is its owner or a moderator and loads community
+const getModeratedCommunity = async (req, res) => {
+  const communityId = Number(req.params.id);
+  if (!Number.isInteger(communityId)) {
+    res.status(400).json({ error: 'Invalid community ID' });
+    return null;
+  }
+  const community = await communityService.getCommunityById(communityId);
+  if (!community) {
+    res.status(404).json({ error: 'Community not found' });
+    return null;
+  }
+  if (!(await communityService.isModerator(req.session.userId, communityId))) {
+    res.status(403).json({ error: 'Forbidden: Only the owner or a moderator can do this' });
+    return null;
+  }
+  return community;
+};
+
+// GET /communities/:id/requests   (owner/moderators)
+const listJoinRequests = async (req, res) => {
+  try {
+    const community = await getModeratedCommunity(req, res);
+    if (!community) return;
+
+    const requests = await communityService.listJoinRequests(community.community_id);
+    return res.status(200).json({ requests });
+  } catch (err) {
+    console.error('Error listing join requests:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// POST /communities/:id/requests/:userId/approve   (owner/moderators)
+const approveJoinRequest = async (req, res) => {
+  try {
+    const community = await getModeratedCommunity(req, res);
+    if (!community) return;
+
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    if (!(await communityService.approveJoinRequest(userId, community.community_id))) {
+      return res.status(404).json({ error: 'No pending request from that user' });
+    }
+    return res.status(200).json({ message: 'Request approved' });
+  } catch (err) {
+    console.error('Error approving join request:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+
+
 module.exports = {
   create,
   getById,
@@ -335,4 +396,10 @@ module.exports = {
   createRule,
   updateRule,
   removeRule,
+  listModerators,
+  addModerator,
+  removeModerator,
+  listJoinRequests,
+  approveJoinRequest,
+  deleteJoinRequest,
 };
