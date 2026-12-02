@@ -1,11 +1,17 @@
 BEGIN;
 
+-- ============================================================================
+-- ENUM TYPES
+-- ============================================================================
 
-CREATE TYPE post_tag AS ENUM ('Spoiler', 'Brand affiliate', 'NSFW');
 CREATE TYPE community_visibility AS ENUM ('public', 'private');
 CREATE TYPE community_role AS ENUM ('member', 'moderator');
 CREATE TYPE platform_role AS ENUM ('user', 'admin');
 
+
+-- ============================================================================
+-- CORE TABLES (USERS, COMMUNITIES, POSTS, COMMENTS, VOTES, SESSIONS)
+-- ============================================================================
 
 CREATE TABLE users (
     user_id SERIAL PRIMARY KEY,
@@ -37,6 +43,37 @@ CREATE TABLE communities (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE community_rules (
+    rule_id SERIAL PRIMARY KEY,
+    community_id INT NOT NULL
+        REFERENCES communities(community_id) ON DELETE CASCADE,
+    title VARCHAR(200) NOT NULL,
+    description TEXT,
+    "position" INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ
+);
+
+CREATE TABLE community_members (
+    user_id INT NOT NULL
+        REFERENCES users(user_id) ON DELETE CASCADE,
+    community_id INT NOT NULL
+        REFERENCES communities(community_id) ON DELETE CASCADE,
+    role community_role NOT NULL DEFAULT 'member',
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, community_id)
+);
+
+-- Pending requests to join a private community (deleted once approved or rejected)
+CREATE TABLE community_join_requests (
+    user_id INT NOT NULL
+        REFERENCES users(user_id) ON DELETE CASCADE,
+    community_id INT NOT NULL
+        REFERENCES communities(community_id) ON DELETE CASCADE,
+    requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, community_id)
+);
+
 CREATE TABLE posts (
     post_id SERIAL PRIMARY KEY,
     author_id INT NOT NULL
@@ -45,7 +82,8 @@ CREATE TABLE posts (
         REFERENCES communities(community_id) ON DELETE CASCADE,
     title VARCHAR(300) NOT NULL,
     flair VARCHAR(100),
-    tag post_tag,
+    tag SMALLINT NOT NULL DEFAULT 0
+        CONSTRAINT posts_tag_mask_check CHECK (tag >= 0 AND tag <= 7),
     body TEXT,
     image TEXT,
     video TEXT,
@@ -99,55 +137,41 @@ CREATE TABLE comment_votes (
         REFERENCES comments(post_id, comment_id) ON DELETE CASCADE
 );
 
-CREATE TABLE community_members (
-    user_id INT NOT NULL
-        REFERENCES users(user_id) ON DELETE CASCADE,
-    community_id INT NOT NULL
-        REFERENCES communities(community_id) ON DELETE CASCADE,
-    role community_role NOT NULL DEFAULT 'member',
-    joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (user_id, community_id)
-);
-
---chats 
-    CREATE TABLE chats (
-        chat_id SERIAL PRIMARY KEY,
-        user_a INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-        user_b INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        CHECK (user_a < user_b),  --so a pair can only be stored one way
-        UNIQUE (user_a, user_b)   
-    );
-
-    CREATE TABLE chat_messages (
-        message_id SERIAL PRIMARY KEY,
-        chat_id INT NOT NULL REFERENCES chats(chat_id) ON DELETE CASCADE,
-        sender_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-        body TEXT NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-    CREATE INDEX idx_chat_messages_chat ON chat_messages(chat_id, message_id);  --fast "messages in this chat" lookups
-
---pending requests to join a private community (deleted once approved or rejected)
-    CREATE TABLE community_join_requests (
-        user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-        community_id INT NOT NULL REFERENCES communities(community_id) ON DELETE CASCADE,
-        requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        PRIMARY KEY (user_id, community_id) 
-    );
-
---coookiesss
-    CREATE TABLE session (
-        sid VARCHAR PRIMARY KEY,  --random session ID
-        sess JSON NOT NULL,  --session data
-        expire TIMESTAMP NOT NULL  --when the login runs out
-    );
 CREATE TABLE session (
     sid VARCHAR PRIMARY KEY,
     sess JSON NOT NULL,
     expire TIMESTAMP NOT NULL
 );
 
+
+-- ============================================================================
+-- DIRECT MESSAGING (CHATS)
+-- ============================================================================
+
+CREATE TABLE chats (
+    chat_id SERIAL PRIMARY KEY,
+    user_a INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    user_b INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (user_a < user_b),
+    UNIQUE (user_a, user_b)
+);
+
+CREATE TABLE chat_messages (
+    message_id SERIAL PRIMARY KEY,
+    chat_id INT NOT NULL REFERENCES chats(chat_id),
+    sender_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_chat_messages_chat
+    ON chat_messages(chat_id, message_id);
+
+
+-- ============================================================================
+-- TOPIC CLASSIFICATION & ANALYTICS
+-- ============================================================================
 
 CREATE TABLE topics (
     topic_id BIGSERIAL PRIMARY KEY,
@@ -190,6 +214,10 @@ CREATE TABLE post_topics (
 );
 
 
+-- ============================================================================
+-- MODERATION, REGULATIONS, REPORTS, SUSPENSIONS & APPEALS
+-- ============================================================================
+
 CREATE TABLE regulation_categories (
     category_id BIGSERIAL PRIMARY KEY,
     name VARCHAR(150) NOT NULL UNIQUE,
@@ -219,7 +247,6 @@ CREATE TABLE moderation_regulations (
 CREATE UNIQUE INDEX uq_active_regulation_version
     ON moderation_regulations(category_id)
     WHERE is_active = TRUE;
-
 
 -- A report targets either a post or a comment.
 -- post_id is always populated. For a comment report, comment_id is also set.
@@ -260,8 +287,6 @@ CREATE TABLE reports (
 );
 
 -- Exactly one AI evaluation per report.
--- A unique FK enforces at most one row; the backend workflow must ensure
--- each submitted report receives its evaluation.
 CREATE TABLE report_evaluations (
     evaluation_id BIGSERIAL PRIMARY KEY,
     report_id BIGINT NOT NULL UNIQUE
@@ -277,14 +302,7 @@ CREATE TABLE report_evaluations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- regulation_findings stores the regulation IDs/versions assessed and
--- each individual finding. The backend should validate referenced rules.
--- This design gives one consolidated AI evaluation per report.
-
-
 -- Historical suspension records across all communities.
--- Multiple suspensions for the same user/community are allowed over time.
--- One report can create at most one suspension record.
 CREATE TABLE user_suspensions (
     suspension_id BIGSERIAL PRIMARY KEY,
     user_id INT NOT NULL
@@ -313,7 +331,6 @@ CREATE TABLE user_suspensions (
 );
 
 -- One human decision per report and at most one human decision per appeal.
--- A row refers to either a report decision or an appeal decision.
 CREATE TABLE moderation_actions (
     action_id BIGSERIAL PRIMARY KEY,
     report_id BIGINT
@@ -351,9 +368,7 @@ CREATE UNIQUE INDEX uq_moderation_action_per_appeal
     ON moderation_actions(appeal_id)
     WHERE appeal_id IS NOT NULL;
 
-
--- One appeal per report. The report must have a suspension to appeal;
--- enforce that business rule in the backend before accepting the appeal.
+-- One appeal per report.
 CREATE TABLE appeals (
     appeal_id BIGSERIAL PRIMARY KEY,
     report_id BIGINT NOT NULL UNIQUE
@@ -377,7 +392,6 @@ CREATE TABLE appeals (
     resolved_at TIMESTAMPTZ
 );
 
--- Add appeal FK after appeals exists (circular dependency with actions).
 ALTER TABLE moderation_actions
     ADD CONSTRAINT fk_moderation_actions_appeal
     FOREIGN KEY (appeal_id)
@@ -406,6 +420,10 @@ CREATE TABLE appeal_evaluations (
 );
 
 
+-- ============================================================================
+-- INDEXES
+-- ============================================================================
+
 -- Analytics
 CREATE INDEX idx_post_topics_topic
     ON post_topics(topic_id);
@@ -417,7 +435,7 @@ CREATE INDEX idx_classifications_status
 CREATE INDEX idx_regulations_category
     ON moderation_regulations(category_id);
 
--- Reports: deliberately no uniqueness on reporter/target user/community.
+-- Reports
 CREATE INDEX idx_reports_community_status_created
     ON reports(community_id, status, created_at DESC);
 
@@ -431,7 +449,7 @@ CREATE INDEX idx_reports_comment
     ON reports(post_id, comment_id)
     WHERE comment_id IS NOT NULL;
 
--- Suspensions: support general user history and community-specific history.
+-- Suspensions
 CREATE INDEX idx_user_suspensions_user_created
     ON user_suspensions(user_id, created_at DESC);
 
