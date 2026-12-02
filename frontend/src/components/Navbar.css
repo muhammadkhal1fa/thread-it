@@ -51,14 +51,9 @@
   left: 8px;
   top: 50%;
   transform: translateY(-50%);
-  display: grid;
-  place-items: center;
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--orange);
-  color: var(--white);
-  font-weight: 800;
 }
 
 .navbar-actions {

@@ -6,7 +6,7 @@ export default function Navbar() {
       <a className="navbar-logo" href="/">thread-it</a>
 
       <form className="navbar-search" role="search" onSubmit={(e) => e.preventDefault()}>
-        <span className="navbar-search-icon">t</span>
+        <img className="navbar-search-icon" src="/logo.png" alt="" />
         <input type="search" placeholder="Explore thread-it"/>
       </form>
 
