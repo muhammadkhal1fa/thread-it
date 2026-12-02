@@ -83,7 +83,15 @@
         PRIMARY KEY (user_id, community_id)--also composite Primary Key
     );
 
---coookiesss 
+--pending requests to join a private community (deleted once approved or rejected)
+    CREATE TABLE community_join_requests (
+        user_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        community_id INT NOT NULL REFERENCES communities(community_id) ON DELETE CASCADE,
+        requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (user_id, community_id) 
+    );
+
+--coookiesss
     CREATE TABLE session (
         sid VARCHAR PRIMARY KEY,  --random session ID
         sess JSON NOT NULL,  --session data
