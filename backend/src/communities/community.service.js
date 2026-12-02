@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const redis = require('../config/cache');
 
 const createCommunity = async ({
   creatorId,
@@ -45,11 +46,12 @@ const createCommunity = async ({
 };
 
 const getCommunityById = async (communityId) => {
-  const result = await pool.query(
-    `SELECT * FROM communities WHERE community_id = $1`,
-    [communityId],
-  );
-  return result.rows[0] || null;
+  return redis.cached(`community:${communityId}`, 60, async () => {
+    const result = await pool.query(
+      `SELECT * FROM communities WHERE community_id = $1`,
+      [communityId],
+    ) || null;
+  });
 };
 
 const isMember = async (userId, communityId) => {
@@ -91,6 +93,7 @@ const updateCommunity = async (communityId, updates) => {
      RETURNING *`,
     values,
   );
+  redis.invalidate(`community:${communityId}`);
   return result.rows[0] || null;
 };
 
@@ -109,6 +112,7 @@ const leaveCommunity = async (userId, communityId) => {
     `DELETE FROM community_members WHERE user_id = $1 AND community_id = $2`,
     [userId, communityId],
   );
+  redis.invalidate(`community_moderators:${communityId}`);
   return result.rowCount > 0;
 };
 
@@ -117,6 +121,9 @@ const deleteCommunity = async (communityId) => {
     `DELETE FROM communities WHERE community_id = $1 RETURNING community_id`,
     [communityId],
   );
+  redis.invalidatePattern(`community_posts:${communityId}:*`);
+  redis.invalidate(`community:${communityId}`);
+  redis.invalidate(`community_moderators:${communityId}`);
   return result.rowCount > 0;
 };
 
@@ -134,14 +141,15 @@ const isModerator = async (userId, communityId) => {
 };
 
 const listCommunityRules = async (communityId) => {
-  const result = await pool.query(
-    `SELECT rule_id, community_id, title, description, position, created_at, updated_at
-     FROM community_rules
-     WHERE community_id = $1
-     ORDER BY position ASC, rule_id ASC`,
-    [communityId],
-  );
-  return result.rows;
+  return redis.cached(`community_rules:${communityId}`, 300, async () => {
+    const result = await pool.query(
+      `SELECT rule_id, community_id, title, description, position, created_at, updated_at
+       FROM community_rules
+       WHERE community_id = $1
+       ORDER BY position ASC, rule_id ASC`,
+      [communityId],
+    );
+  });
 };
 
 const createCommunityRule = async (communityId, { title, description, position }) => {
@@ -151,6 +159,7 @@ const createCommunityRule = async (communityId, { title, description, position }
      RETURNING rule_id, community_id, title, description, position, created_at, updated_at`,
     [communityId, title, description ?? null, position ?? 0],
   );
+  redis.invalidate(`community_rules:${communityId}`);
   return result.rows[0];
 };
 
@@ -175,6 +184,7 @@ const updateCommunityRule = async (communityId, ruleId, updates) => {
      RETURNING rule_id, community_id, title, description, position, created_at, updated_at`,
     values,
   );
+  redis.invalidate(`community_rules:${communityId}`);
   return result.rows[0] || null;
 };
 
@@ -185,6 +195,7 @@ const deleteCommunityRule = async (communityId, ruleId) => {
      RETURNING rule_id`,
     [communityId, ruleId],
   );
+  redis.invalidate(`community_rules:${communityId}`);
   return result.rowCount > 0;
 };
 
@@ -195,18 +206,20 @@ const setMemberRole = async (userId, communityId, role) => {
     `UPDATE community_members SET role = $1 WHERE user_id = $2 AND community_id = $3`,
     [role, userId, communityId],
   );
+  redis.invalidate(`community_moderators:${communityId}`);
   return result.rowCount > 0;
 };
 
 const listModerators = async (communityId) => {
-  const result = await pool.query(
-    `SELECT u.user_id, u.username, u.displayname
-     FROM community_members m JOIN users u ON u.user_id = m.user_id
-     WHERE m.community_id = $1 AND m.role = 'moderator'
-     ORDER BY m.joined_at`,
-    [communityId],
-  );
-  return result.rows;
+  return redis.cached(`community_moderators:${communityId}`, 300, async () => {
+    const result = await pool.query(
+      `SELECT u.user_id, u.username, u.displayname
+       FROM community_members m JOIN users u ON u.user_id = m.user_id
+       WHERE m.community_id = $1 AND m.role = 'moderator'
+       ORDER BY m.joined_at`,
+      [communityId],
+    );
+  });
 };
 
 
