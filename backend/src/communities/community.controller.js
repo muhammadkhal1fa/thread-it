@@ -383,7 +383,42 @@ const approveJoinRequest = async (req, res) => {
   }
 };
 
+// DELETE /communities/:id/requests/:userId   (owner/moderators reject a request)
+const rejectJoinRequest = async (req, res) => {
+  try {
+    const community = await getModeratedCommunity(req, res);
+    if (!community) return;
 
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId)) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    if (!(await communityService.deleteJoinRequest(userId, community.community_id))) {
+      return res.status(404).json({ error: 'No pending request from that user' });
+    }
+    return res.status(200).json({ message: 'Request rejected' });
+  } catch (err) {
+    console.error('Error rejecting join request:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// DELETE /communities/:id/request   (user cancels their own request)
+const cancelJoinRequest = async (req, res) => {
+  try {
+    const communityId = Number(req.params.id);
+    if (!Number.isInteger(communityId)) {
+      return res.status(400).json({ error: 'Invalid community ID' });
+    }
+    if (!(await communityService.deleteJoinRequest(req.session.userId, communityId))) {
+      return res.status(404).json({ error: 'You have no pending request for this community' });
+    }
+    return res.status(200).json({ message: 'Request cancelled' });
+  } catch (err) {
+    console.error('Error cancelling join request:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
 
 module.exports = {
   create,
@@ -401,5 +436,6 @@ module.exports = {
   removeModerator,
   listJoinRequests,
   approveJoinRequest,
-  deleteJoinRequest,
+  rejectJoinRequest,
+  cancelJoinRequest,
 };

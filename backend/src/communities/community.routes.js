@@ -21,6 +21,7 @@ router.post('/:id/moderators/:userId', requireAuth, communityController.addModer
 router.delete('/:id/moderators/:userId', requireAuth, communityController.removeModerator);
 router.get('/:id/requests', requireAuth, communityController.listJoinRequests);
 router.post('/:id/requests/:userId/approve', requireAuth, communityController.approveJoinRequest);
-router.delete('/:id/requests/:userId', requireAuth, communityController.deleteJoinRequest);
+router.delete('/:id/requests/:userId', requireAuth, communityController.rejectJoinRequest); //for mmod
+router.delete('/:id/request', requireAuth, communityController.cancelJoinRequest); //for user
 
 module.exports = router;
