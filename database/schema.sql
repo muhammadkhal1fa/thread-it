@@ -109,6 +109,31 @@ CREATE TABLE community_members (
     PRIMARY KEY (user_id, community_id)
 );
 
+--chats 
+    CREATE TABLE chats (
+        chat_id SERIAL PRIMARY KEY,
+        user_a INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        user_b INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (user_a < user_b),  --so a pair can only be stored one way
+        UNIQUE (user_a, user_b)   
+    );
+
+    CREATE TABLE chat_messages (
+        message_id SERIAL PRIMARY KEY,
+        chat_id INT NOT NULL REFERENCES chats(chat_id),
+        sender_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX idx_chat_messages_chat ON chat_messages(chat_id, message_id);  --fast "messages in this chat" lookups
+
+--coookiesss
+    CREATE TABLE session (
+        sid VARCHAR PRIMARY KEY,  --random session ID
+        sess JSON NOT NULL,  --session data
+        expire TIMESTAMP NOT NULL  --when the login runs out
+    );
 CREATE TABLE session (
     sid VARCHAR PRIMARY KEY,
     sess JSON NOT NULL,
