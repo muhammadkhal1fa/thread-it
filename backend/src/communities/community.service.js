@@ -125,7 +125,9 @@ const isModerator = async (userId, communityId) => {
   const result = await pool.query(
     `SELECT 1 FROM communities WHERE community_id = $1 AND creator_id = $2
      UNION
-     SELECT 1 FROM community_members WHERE community_id = $1 AND user_id = $2 AND role = 'moderator'`,
+     SELECT 1 FROM community_members WHERE community_id = $1 AND user_id = $2 AND role = 'moderator'
+     UNION
+     SELECT 1 FROM users WHERE user_id = $2 AND role = 'admin'`,
     [communityId, userId],
   );
   return result.rows.length > 0;

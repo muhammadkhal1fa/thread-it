@@ -9,7 +9,7 @@ const communityRoutes = require('./communities/community.routes');
 const voteRoutes = require('./votes/vote.routes');
 const userRoutes = require('./user/user.routes');
 const postRoutes = require('./posts/post.routes');
-const chatRoutes = require('./chats/chat.routes');
+//const chatRoutes = require('./chats/chat.routes');
 const commentRoutes = require('./comments/comment.routes');
 
 if (!process.env.SESSION_SECRET) {

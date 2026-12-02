@@ -1,4 +1,5 @@
 const communityService = require('./community.service');
+const { isAdmin } = require('../auth/requireAdmin');
 
 const VALID_VISIBILITIES = ['public', 'private'];
 
@@ -73,11 +74,19 @@ const update = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
-    if (existing.creator_id !== req.session.userId) {
-      return res.status(403).json({ error: 'Forbidden: Only the community owner can update settings' });
+    const { name, description, category, visibility, rules } = req.body;
+
+    // owner can change everything but mods can change description, category and rules
+    const isOwner = existing.creator_id === req.session.userId;
+    if (!isOwner) {
+      if (!(await communityService.isModerator(req.session.userId, communityId))) {
+        return res.status(403).json({ error: 'Forbidden: Only the owner or a moderator can update settings' });
+      }
+      if (name !== undefined || visibility !== undefined) {
+        return res.status(403).json({ error: 'Forbidden: Only the owner can change the name or visibility' });
+      }
     }
 
-    const { name, description, category, visibility, rules } = req.body;
     if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
       return res.status(400).json({ error: 'Community name cannot be empty' });
     }
@@ -115,8 +124,8 @@ const remove = async (req, res) => {
       return res.status(404).json({ error: 'Community not found' });
     }
 
-    if (existing.creator_id !== req.session.userId) {
-      return res.status(403).json({ error: 'Forbidden: Only the community owner can delete this community' });
+    if (existing.creator_id !== req.session.userId && !(await isAdmin(req.session.userId))) {
+      return res.status(403).json({ error: 'Forbidden: Only the community owner or an admin can delete this community' });
     }
 
     await communityService.deleteCommunity(communityId);
