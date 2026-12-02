@@ -10,6 +10,11 @@ export default function HomePage() {
       <div className="home-left">
         <LoginPanel />
       </div>
+      <main className="home-center">
+        <div className="home-feed">
+          <SortTabs />
+        </div>
+      </main>
     </div>
   )
 }
