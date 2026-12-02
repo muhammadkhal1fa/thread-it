@@ -121,7 +121,7 @@ CREATE TABLE community_members (
 
     CREATE TABLE chat_messages (
         message_id SERIAL PRIMARY KEY,
-        chat_id INT NOT NULL REFERENCES chats(chat_id),
+        chat_id INT NOT NULL REFERENCES chats(chat_id) ON DELETE CASCADE,
         sender_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
         body TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
