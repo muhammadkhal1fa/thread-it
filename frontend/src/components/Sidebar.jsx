@@ -40,6 +40,7 @@ export default function Sidebar() {
             <a key={link} href="#">{link}</a>
           ))}
         </nav>
+        <p>thread-it © 2026. All rights reserved.</p>
       </footer>
     </aside>
   )
