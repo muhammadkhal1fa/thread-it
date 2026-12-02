@@ -1,0 +1,75 @@
+.login-panel {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: calc(100vh - 104px);
+  padding: 48px 20px 0;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.03);
+  overflow: hidden;
+  text-align: center;
+}
+
+.login-panel h2 {
+  margin: 0 0 30px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+}
+
+.login-option {
+  position: relative;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.login-option:hover {
+  border-color: rgba(0, 0, 0, 0.3);
+}
+
+.login-option img {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+}
+
+/* user looked thin (idk how to explain it)*/
+.login-option img.user-icon {
+  width: 23px;
+  height: 23px;
+}
+
+.login-terms {
+  margin: 6px 12px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.login-terms a {
+  color: #0045ac;
+  text-decoration: none;
+}
+
+.login-terms a:hover {
+  text-decoration: underline;
+}
+
+/* bottom of the panel: the illustration, fading in from the top */
+.login-art {
+  flex: 1;
+  margin: 24px -20px 0;
+  background: url('/login-art.webp') center bottom / cover no-repeat;
+  /* make the background fade away*/
+  mask-image: linear-gradient(to bottom, transparent, black 45%);
+}

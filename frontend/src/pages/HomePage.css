@@ -1,0 +1,14 @@
+/* left: login panel (fixed width). right: the feed and sidebar, centred in the remaining space */
+.home {
+  display: grid;
+  grid-template-columns: 336px 1fr;
+  gap: 16px;
+  padding: 18px 18px 0;
+}
+
+.home-center {
+  display: grid;
+  grid-template-columns: minmax(0, 864px) 364px;
+  justify-content: center;
+  gap: 28px;
+}
