@@ -186,8 +186,73 @@ const deleteCommunityRule = async (communityId, ruleId) => {
   return result.rowCount > 0;
 };
 
+
+const requestToJoin = async (userId, communityId) => {
+  await pool.query(
+    `INSERT INTO community_join_requests (user_id, community_id)
+     VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`,
+    [userId, communityId],
+  );
+};
+
+const listJoinRequests = async (communityId) => {
+  const result = await pool.query(
+    `SELECT u.user_id, u.username, u.displayname, r.requested_at
+     FROM community_join_requests r JOIN users u ON u.user_id = r.user_id
+     WHERE r.community_id = $1
+     ORDER BY r.requested_at`,
+    [communityId],
+  );
+  return result.rows;
+};
+
+// moves the request into community_members. returns false if there was no request
+const approveJoinRequest = async (userId, communityId) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const deleted = await client.query(
+      `DELETE FROM community_join_requests WHERE user_id = $1 AND community_id = $2`,
+      [userId, communityId],
+    );
+    if (deleted.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    await client.query(
+      `INSERT INTO community_members (user_id, community_id)
+       VALUES ($1, $2)
+       ON CONFLICT DO NOTHING`,
+      [userId, communityId],
+    );
+    await client.query("COMMIT");
+    return true;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+// used for rejecting a request and for a user cancelling their own
+const deleteJoinRequest = async (userId, communityId) => {
+  const result = await pool.query(
+    `DELETE FROM community_join_requests WHERE user_id = $1 AND community_id = $2`,
+    [userId, communityId],
+  );
+  return result.rowCount > 0;
+};
+
 module.exports = {
   createCommunity,
+  requestToJoin,
+  listJoinRequests,
+  approveJoinRequest,
+  deleteJoinRequest,
+  setMemberRole,
+  listModerators,
   getCommunityById,
   isMember,
   isModerator,
