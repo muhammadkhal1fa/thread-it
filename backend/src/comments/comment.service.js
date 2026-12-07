@@ -11,7 +11,8 @@ const getCommentsByPost = async (postId) => {
               c.author_id, u.username, u.displayname, u.pfp
        FROM comments c
        LEFT JOIN users u ON u.user_id = c.author_id
-       WHERE c.post_id = $1`,
+       WHERE c.post_id = $1
+       ORDER BY c.created_at, c.comment_id`,
       [postId],
     );
     return result.rows;
@@ -65,6 +66,7 @@ const maskTree = (nodes) => {
   nodes.forEach((node) => {
     
     node.replies = maskTree(node.replies);
+    node.reply_count = node.replies.length;   // trimmed reply count
 
     if (!node.is_deleted && !node.is_removed) {
       result.push(node);
@@ -84,10 +86,19 @@ const maskTree = (nodes) => {
   return result;
 };
 
+const countTree = (nodes) => {
+  let total = 0;
+  nodes.forEach((node) => {
+    total += 1 + countTree(node.replies);
+  });
+  return total;
+};
+
 
 module.exports = {
   getCommentsByPost,
   buildCommentTree,
-  maskTree
+  maskTree,
+  countTree,
 };
 
