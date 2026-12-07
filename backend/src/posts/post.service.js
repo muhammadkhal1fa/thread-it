@@ -151,11 +151,60 @@ const removePost = async (postId) => {
   }
 };
 
-const canViewPost = async (userId, post) => {
-  if (post.visibility === 'public') return true;
-  return communityService.isMember(userId, post.community_id);
+const canViewPost = async (userId, community) => {
+  if (community.visibility === 'public') return true;
+  return communityService.isMember(userId, community.community_id);
 };
 
+const getPostDetail = async (postId, userId) => {
+  const result = await pool.query(
+    `SELECT p.*,
+    u.username, u.displayname, u.pfp,          
+    c.name AS community_name, c.visibility,
+    v.vote_type   
+                                          
+     FROM posts p
+     JOIN users u ON u.user_id = p.author_id
+     JOIN communities c ON c.community_id = p.community_id
+     LEFT JOIN post_votes v                             
+       ON v.post_id = p.post_id AND v.user_id = $2
+     WHERE p.post_id = $1 AND p.is_removed = FALSE`,
+    [postId, userId ?? null],                           // NEW: $2 = the user (null if logged out)
+  );
+
+  const row = result.rows[0];
+  if (!row) return null; 
+
+  //rearrange the flat row into the shape the page wants
+  return {
+    post_id: row.post_id,
+    title: row.title,
+    body: row.body,
+    image: row.image,
+    video: row.video,
+    flair: row.flair,
+    tag: row.tag,
+    date_of_publish: row.date_of_publish,
+    updated_at: row.updated_at,
+    comment_count: row.comment_count,
+    author: {
+      user_id: row.author_id,
+      username: row.username,
+      displayname: row.displayname,
+      pfp: row.pfp,
+    },
+    community: {
+      community_id: row.community_id,
+      name: row.community_name,
+      visibility: row.visibility,
+    },
+    upvotes: row.upvotes,
+    downvotes: row.downvotes,
+    score: row.upvotes - row.downvotes,
+    user_vote: row.vote_type ?? 0,          //no vote row → 0
+    can_edit: row.author_id === userId,     //logged out → userId is undefined → false
+  };
+};
 
 //removed posts from mods get flagged with is removed but dont actually get removed from db
 module.exports = {
@@ -167,4 +216,5 @@ module.exports = {
   deletePost,
   removePost,
   canViewPost,
+  getPostDetail,
 };

@@ -87,13 +87,13 @@ const getById = async (req, res) => {
       return res.status(400).json({ error: "Invalid post ID" });
     }
 
-    const post = await postService.getPostById(postId);
+    const post = await postService.getPostDetail(postId, req.session.userId);
     if (!post) {
       return res.status(404).json({ error: "Post not found" });
     }
 
     //private community only members can see it
-    if (!(await postService.canViewPost(req.session.userId, post))) { //refreshed by yahia
+    if (!(await postService.canViewPost(req.session.userId, post.community))) { //refreshed by yahia
       return res.status(404).json({ error: "Post not found" }); //we send 404 
     }
 
