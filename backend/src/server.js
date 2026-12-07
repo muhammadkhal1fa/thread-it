@@ -57,6 +57,7 @@ app.use('/communities', communityRoutes);
 app.use('/posts', voteRoutes);
 app.use('/users', userRoutes);
 app.use('/post', postRoutes);
+app.use('/posts/:postId/comments', commentRoutes);
 app.use('/chats', chatRoutes);
 
 const port = process.env.PORT || 4000;

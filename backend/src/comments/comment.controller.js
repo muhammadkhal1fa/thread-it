@@ -22,9 +22,10 @@ const list = async (req, res) => {
             return res.status(404).json({ error: "Post not found" });
         }
 
-
-        return res.status(200).json([]); //for now its just a placeholder when fully implemetned shoudlr eturn list of comments
-
+        const rows = await commentService.getCommentsByPost(postid);//get all comments of the post with author info (flat list)
+        const tree = commentService.buildCommentTree(rows, req.session.userId);//turn the flat list into a tree with replies and can_edit
+        const comments = commentService.maskTree(tree);//mask the tree for deleted and removed comments
+        return res.status(200).json(comments);
 
     } catch (err) {
         console.error("Error listing comments:", err);

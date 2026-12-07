@@ -106,7 +106,7 @@ INSERT INTO comments (
 ) VALUES
     (1, 1, NULL, 1, 0, 3, 'Coordinating the mid-bridge smoke before picking up the urn makes it almost impossible for the enemy team to contest.', 1, FALSE, FALSE, NOW() - INTERVAL '4 days 22 hours', NULL),
     (1, 2, 1, 1, 1, 4, 'Agreed, especially if your initiator holds ult until the carrier reaches the drop altar.', 0, FALSE, FALSE, NOW() - INTERVAL '4 days 20 hours', NULL),
-    (1, 3, NULL, 2, 0, 5, 'Does the soul split still favor the carrier if three teammates are within 20 meters?', 0, FALSE, FALSE, NOW() - INTERVAL '4 days 15 hours', NULL),
+    (1, 3, NULL, 3, 0, 5, 'Does the soul split still favor the carrier if three teammates are within 20 meters?', 0, FALSE, FALSE, NOW() - INTERVAL '4 days 15 hours', NULL),
     (2, 1, NULL, 1, 0, 2, 'Thank you for flagging this with the Spoiler tag. The Lumina breakdown saved me three wipes.', 1, FALSE, FALSE, NOW() - INTERVAL '3 days 21 hours', NULL),
     (2, 2, 1, 1, 1, 5, 'Swapping in Cheater Picto for the extra turn makes the phase transition way cleaner too.', 0, FALSE, FALSE, NOW() - INTERVAL '3 days 18 hours', NULL),
     (3, 1, NULL, 1, 0, 6, 'This episode was garbage and anyone who likes it has zero taste in television.', 0, FALSE, FALSE, NOW() - INTERVAL '2 days 12 hours', NULL),
