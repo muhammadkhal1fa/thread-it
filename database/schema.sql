@@ -1,5 +1,6 @@
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS vector;
 -- ============================================================================
 -- ENUM TYPES
 -- ============================================================================
@@ -419,6 +420,19 @@ CREATE TABLE appeal_evaluations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+--Recommender semantic embeddings
+
+
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS embedding vector(384);
+
+
+CREATE TABLE IF NOT EXISTS post_views (
+  user_id   INTEGER REFERENCES users(user_id) ON DELETE CASCADE,
+  post_id   INTEGER REFERENCES posts(post_id) ON DELETE CASCADE,
+  viewed_at TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (user_id, post_id)
+);
+
 
 -- ============================================================================
 -- INDEXES
@@ -475,5 +489,11 @@ CREATE INDEX idx_appeals_status_created
 
 CREATE INDEX idx_appeals_suspension
     ON appeals(suspension_id);
+
+--embeddings
+CREATE INDEX IF NOT EXISTS posts_embedding_idx
+    ON posts USING hnsw (embedding vector_cosine_ops);
+
+
 
 COMMIT;
