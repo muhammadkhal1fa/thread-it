@@ -31,9 +31,47 @@ const suggest = async (req,res) => {
 // offset: num of posts to bypass in search (for when you're on page 2)
 const search = async (req,res) => {
     try {
-        
+        // make sure q is a string and not an array
+        if (typeof req.query.q !== "string") {
+            return res.status(400).json({ error: "q must be a string" });
+        }
+
+        const query = req.query.q.trim();
+        if (query.length === 0 || query.length > 100) {
+            return res.status(400).json({ error: "q must be 1-100 characters long" });
+        }
+
+        // defaults when the param isn't in the URL
+        const type = req.query.type === undefined ? "posts" : req.query.type;
+        const limit = req.query.limit === undefined ? 25 : Number(req.query.limit);
+        const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
+
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+            return res.status(400).json({ error: "limit must be a whole number from 1 to 100" });
+        }
+        if (!Number.isInteger(offset) || offset < 0) {
+            return res.status(400).json({ error: "offset must be a whole number, 0 or more" });
+        }
+
+        if (type === "posts") {
+            const result = await searchService.searchPosts(query, req.session.userId, limit, offset);
+            return res.status(200).json({
+                query,
+                type,
+                results: result.results,
+                limit,
+                offset,
+                has_more: result.has_more,
+            });
+        }
+
+        // lesa h3ml el community and users
     } catch (err) {
-        
+        if (err.code === searchService.EMBED_SERVICE_UNAVAILABLE) {
+            return res.status(503).json({ error: "Search is temporarily unavailable" });
+        }
+        console.error("Error searching:", err);
+        return res.status(500).json({ error: "Internal server error" });
     }
 }
 
