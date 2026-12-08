@@ -6,6 +6,9 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from embedding import embed  
+from fastapi import Query
+from post_embeddings import embed_posts
+from recommend import for_you
 app = FastAPI()
 
 class EmbedRequest(BaseModel): # bamoot fe fastAPI w pydantic
@@ -15,3 +18,14 @@ class EmbedRequest(BaseModel): # bamoot fe fastAPI w pydantic
 def embed_text(request: EmbedRequest):
     vector = embed(request.text)
     return {"embedding": vector.tolist()}  # .tolist() so that it can be sent as json
+
+# embed one post and save it
+@app.post("/posts/{post_id}/embed")
+def embed_post(post_id: int):
+    return {"embedded": embed_posts([post_id])}
+
+
+# for u feed
+@app.get("/feed")
+def feed(user_id: int | None = None, limit: int = Query(25, ge=1, le=100)):
+    return for_you(user_id, limit)
