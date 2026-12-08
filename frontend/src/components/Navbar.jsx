@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import SearchBar from './SearchBar.jsx'
 import './Navbar.css'
 
 export default function Navbar({ onGoHome, onOpenSettings }) {
@@ -37,10 +38,7 @@ export default function Navbar({ onGoHome, onOpenSettings }) {
         thread-it
       </a>
 
-      <form className="navbar-search" onSubmit={(e) => e.preventDefault()}>
-        <img className="navbar-search-icon" src="/logo.png" alt="" />
-        <input type="search" placeholder="Explore thread-it"/>
-      </form>
+      <SearchBar />
 
       <nav className="navbar-actions">
         <button type="button" className="btn btn-grey">Sign Up</button>

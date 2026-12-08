@@ -6,3 +6,4 @@ __pycache__/
 Recommender/test_*.py
 Recommender/preview_text.py
 .claude
+CLAUDE.md
