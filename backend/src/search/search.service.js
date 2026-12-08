@@ -106,4 +106,49 @@ const searchPosts = async (query, userId, limit, offset) => {
     };
 };
 
-module.exports = { EMBED_SERVICE_UNAVAILABLE, suggest, searchPosts };
+
+const searchCommunities = async (query, limit, offset) => {
+    const escaped = escapeLikePattern(query);
+    const containsPattern = `%${escaped}%`;
+    const startsWithPattern = `${escaped}%`;
+
+    const { rows } = await pool.query(
+        `SELECT community_id, name, description,
+           (SELECT COUNT(*)::int FROM community_members WHERE community_members.community_id = communities.community_id) AS member_count
+         FROM communities
+         WHERE name ILIKE $1
+         ORDER BY name ILIKE $2 DESC, member_count DESC, name
+         LIMIT $3 OFFSET $4`,
+        [containsPattern, startsWithPattern, limit + 1, offset]
+    );
+
+    const hasMore = rows.length > limit;
+    return {
+        results: rows.slice(0, limit),
+        has_more: hasMore,
+    };
+};
+
+// same matching and order as the users in suggest, but paginated.
+const searchUsers = async (query, limit, offset) => {
+    const escaped = escapeLikePattern(query);
+    const containsPattern = `%${escaped}%`;
+    const startsWithPattern = `${escaped}%`;
+
+    const { rows } = await pool.query(
+        `SELECT user_id, username, displayname, pfp, karma
+         FROM users
+         WHERE username ILIKE $1 OR displayname ILIKE $1
+         ORDER BY username ILIKE $2 DESC, karma DESC, username
+         LIMIT $3 OFFSET $4`,
+        [containsPattern, startsWithPattern, limit + 1, offset]
+    );
+
+    const hasMore = rows.length > limit;
+    return {
+        results: rows.slice(0, limit),
+        has_more: hasMore,
+    };
+};
+
+module.exports = { EMBED_SERVICE_UNAVAILABLE, suggest, searchPosts, searchCommunities, searchUsers };

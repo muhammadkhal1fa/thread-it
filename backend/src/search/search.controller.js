@@ -53,19 +53,25 @@ const search = async (req,res) => {
             return res.status(400).json({ error: "offset must be a whole number, 0 or more" });
         }
 
+        let result;
         if (type === "posts") {
-            const result = await searchService.searchPosts(query, req.session.userId, limit, offset);
-            return res.status(200).json({
-                query,
-                type,
-                results: result.results,
-                limit,
-                offset,
-                has_more: result.has_more,
-            });
+            result = await searchService.searchPosts(query, req.session.userId, limit, offset);
+        } else if (type === "communities") {
+            result = await searchService.searchCommunities(query, limit, offset);
+        } else if (type === "users") {
+            result = await searchService.searchUsers(query, limit, offset);
+        } else {
+            return res.status(400).json({ error: "type must be posts, communities or users" });
         }
 
-        // lesa h3ml el community and users
+        return res.status(200).json({
+            query,
+            type,
+            results: result.results,
+            limit,
+            offset,
+            has_more: result.has_more,
+        });
     } catch (err) {
         if (err.code === searchService.EMBED_SERVICE_UNAVAILABLE) {
             return res.status(503).json({ error: "Search is temporarily unavailable" });
