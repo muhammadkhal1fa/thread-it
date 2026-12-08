@@ -1,5 +1,5 @@
 const pool = require("../config/db"); //load db connection
-const redis = require('../config/cache');
+const redis = require("../config/cache");
 const communityService = require("../communities/community.service");
 
 const createPost = async ({
@@ -31,7 +31,6 @@ const createPost = async ({
         video ?? null,
       ],
     );
-
 
     await client.query(
       //increment the users number of posts
@@ -74,19 +73,22 @@ const SORT_OPTIONS = {
 const getPostsByCommunity = async (communityId, sort, limit, offset) => {
   const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.new;
 
-  return redis.cached(`community_posts:${communityId}:${sort}:${limit}:${offset}`,60, async () => {
-    const result = await pool.query(
-      `SELECT p.*, u.username AS author_username, (p.upvotes - p.downvotes) AS score
+  return redis.cached(
+    `community_posts:${communityId}:${sort}:${limit}:${offset}`,
+    60,
+    async () => {
+      const result = await pool.query(
+        `SELECT p.*, u.username AS author_username, (p.upvotes - p.downvotes) AS score
       FROM posts p
       JOIN users u ON u.user_id = p.author_id
       WHERE p.community_id = $1 AND p.is_removed = FALSE
       ORDER BY ${orderBy}, p.post_id DESC
       LIMIT $2 OFFSET $3`,
-      [communityId, limit, offset],
-    );
-    return result.rows;
-  });
-
+        [communityId, limit, offset],
+      );
+      return result.rows;
+    },
+  );
 };
 //edit only the fields that were sent
 const updatePost = async (postId, updates) => {
@@ -111,7 +113,8 @@ const updatePost = async (postId, updates) => {
     values,
   ); //body = $1, tag = $2 joined with ,
   const post = result.rows[0] || null;
-  if (post) await redis.invalidatePattern(`community_posts:${post.community_id}:*`);
+  if (post)
+    await redis.invalidatePattern(`community_posts:${post.community_id}:*`);
   return post;
 };
 
@@ -130,7 +133,9 @@ const deletePost = async (postId, authorId) => {
     ); // decrement post but never go below 0
     await client.query("COMMIT");
     if (result.rows[0]) {
-      await redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`);
+      await redis.invalidatePattern(
+        `community_posts:${result.rows[0].community_id}:*`,
+      );
     }
   } catch (err) {
     await client.query("ROLLBACK");
@@ -147,12 +152,14 @@ const removePost = async (postId) => {
     [postId],
   );
   if (result.rows[0]) {
-    await redis.invalidatePattern(`community_posts:${result.rows[0].community_id}:*`);
+    await redis.invalidatePattern(
+      `community_posts:${result.rows[0].community_id}:*`,
+    );
   }
 };
 
 const canViewPost = async (userId, community) => {
-  if (community.visibility === 'public') return true;
+  if (community.visibility === "public") return true;
   return communityService.isMember(userId, community.community_id);
 };
 
@@ -169,11 +176,11 @@ const getPostDetail = async (postId, userId) => {
      LEFT JOIN post_votes v                             
        ON v.post_id = p.post_id AND v.user_id = $2
      WHERE p.post_id = $1 AND p.is_removed = FALSE`,
-    [postId, userId ?? null],                           // NEW: $2 = the user (null if logged out)
+    [postId, userId ?? null], // NEW: $2 = the user (null if logged out)
   );
 
   const row = result.rows[0];
-  if (!row) return null; 
+  if (!row) return null;
 
   //rearrange the flat row into the shape the page wants
   return {
@@ -201,8 +208,8 @@ const getPostDetail = async (postId, userId) => {
     upvotes: row.upvotes,
     downvotes: row.downvotes,
     score: row.upvotes - row.downvotes,
-    user_vote: row.vote_type ?? 0,          //no vote row → 0
-    can_edit: row.author_id === userId,     //logged out → userId is undefined → false
+    user_vote: row.vote_type ?? 0, //no vote row 0
+    can_edit: row.author_id === userId, //logged out userId is undefined false
   };
 };
 
