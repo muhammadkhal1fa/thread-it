@@ -1,3 +1,7 @@
 .env
 node_modules/
 blipatests/
+venv/
+__pycache__/
+Recommender/test_*.py
+Recommender/preview_text.py
