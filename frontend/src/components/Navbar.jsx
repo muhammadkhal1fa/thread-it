@@ -1,6 +1,27 @@
+import { useEffect, useRef, useState } from 'react'
 import './Navbar.css'
 
 export default function Navbar() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isDarkMode, setIsDarkMode] = useState(false)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setIsMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [isMenuOpen])
+
   return (
     <header className="navbar">
       <a className="navbar-logo" href="/">thread-it</a>
@@ -11,10 +32,98 @@ export default function Navbar() {
       </form>
 
       <nav className="navbar-actions">
-        <button className="btn btn-grey">Sign Up</button>
-        <button className="btn btn-primary">Log In</button>
-        <button className="navbar-more">•••</button>
+        <button type="button" className="btn btn-grey">Sign Up</button>
+        <button type="button" className="btn btn-primary">Log In</button>
+
+        <div className="navbar-more-wrapper" ref={menuRef}>
+          <button
+            type="button"
+            className={isMenuOpen ? 'navbar-more open' : 'navbar-more'}
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            aria-haspopup="menu"
+            aria-expanded={isMenuOpen}
+            aria-label="More options"
+          >
+            •••
+          </button>
+
+          {isMenuOpen && (
+            <div className="navbar-more-menu" role="menu">
+              <button
+                type="button"
+                className="navbar-more-item"
+                role="menuitem"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <span className="navbar-more-item-content">
+                  <SettingsIcon />
+                  <span>Settings</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="navbar-more-item"
+                role="menuitemcheckbox"
+                aria-checked={isDarkMode}
+                onClick={() => setIsDarkMode((prev) => !prev)}
+              >
+                <span className="navbar-more-item-content">
+                  <MoonIcon />
+                  <span>Display Mode</span>
+                </span>
+                <span
+                  className={isDarkMode ? 'navbar-more-toggle on' : 'navbar-more-toggle'}
+                  aria-hidden="true"
+                >
+                  <span className="navbar-more-toggle-knob" />
+                </span>
+              </button>
+
+              <hr className="navbar-more-divider" />
+
+              <button
+                type="button"
+                className="navbar-more-item"
+                role="menuitem"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <span className="navbar-more-item-content">
+                  <LogOutIcon />
+                  <span>Log Out</span>
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
       </nav>
     </header>
+  )
+}
+
+function SettingsIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  )
+}
+
+function MoonIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  )
+}
+
+function LogOutIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
   )
 }
