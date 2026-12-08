@@ -1,4 +1,4 @@
-searchService = require("./search.service");
+const searchService = require("./search.service");
 
 
 // GET /search/suggest?q=searchtext
@@ -6,9 +6,21 @@ searchService = require("./search.service");
 // community and users. (think on-type search bar suggestions)
 const suggest = async (req,res) => {
     try {
-        
+        // make sure q is a string and not an array
+        if (typeof req.query.q !== "string") {
+            return res.status(400).json({ error: "q must be a string" });
+        }
+
+        const query = req.query.q.trim();
+        if (query.length === 0 || query.length > 100) {
+            return res.status(400).json({ error: "q must be 1-100 characters long" });
+        }
+
+        const result = await searchService.suggest(query);
+        return res.status(200).json(result);
     } catch (err) {
-        
+        console.error("Error fetching search suggestions:", err);
+        return res.status(500).json({ error: "Internal server error" });
     }
 }
 
@@ -24,3 +36,5 @@ const search = async (req,res) => {
         
     }
 }
+
+module.exports = { search,suggest};
