@@ -14,6 +14,7 @@ const postRoutes = require('./posts/post.routes');
 const chatRoutes = require('./chats/chat.routes');
 const commentRoutes = require('./comments/comment.routes');
 const chatService = require('./chats/chat.service');
+const searchRoutes = require('./search/search.routes');
 
 
 if (!process.env.SESSION_SECRET) {
@@ -59,6 +60,7 @@ app.use('/users', userRoutes);
 app.use('/post', postRoutes);
 app.use('/posts/:postId/comments', commentRoutes);
 app.use('/chats', chatRoutes);
+app.use('/search',searchRoutes);
 
 const port = process.env.PORT || 4000;
 server.listen(port, () => console.log(`server running on port ${port}`));
