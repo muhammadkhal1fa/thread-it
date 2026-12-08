@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './Navbar.css'
 
-export default function Navbar() {
+export default function Navbar({ onGoHome, onOpenSettings }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
   const menuRef = useRef(null)
@@ -24,7 +24,18 @@ export default function Navbar() {
 
   return (
     <header className="navbar">
-      <a className="navbar-logo" href="/">thread-it</a>
+      <a
+        className="navbar-logo"
+        href="/"
+        onClick={(e) => {
+          if (onGoHome) {
+            e.preventDefault()
+            onGoHome()
+          }
+        }}
+      >
+        thread-it
+      </a>
 
       <form className="navbar-search" onSubmit={(e) => e.preventDefault()}>
         <img className="navbar-search-icon" src="/logo.png" alt="" />
@@ -53,7 +64,10 @@ export default function Navbar() {
                 type="button"
                 className="navbar-more-item"
                 role="menuitem"
-                onClick={() => setIsMenuOpen(false)}
+                onClick={() => {
+                  setIsMenuOpen(false)
+                  onOpenSettings?.()
+                }}
               >
                 <span className="navbar-more-item-content">
                   <SettingsIcon />
