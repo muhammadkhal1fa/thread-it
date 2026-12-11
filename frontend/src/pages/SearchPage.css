@@ -1,0 +1,42 @@
+/* results on the left, the communities / profiles panel on the right (Posts tab only) */
+.search-page {
+  max-width: 1256px;
+  margin: 0 auto;
+  padding: 18px 24px 40px;
+}
+
+.search-body {
+  display: grid;
+  grid-template-columns: minmax(0, 864px);
+  gap: 28px;
+  align-items: start;
+}
+
+.search-body.with-panel {
+  grid-template-columns: minmax(0, 1fr) 364px;
+}
+
+.search-results {
+  min-width: 0;
+}
+
+.search-message {
+  margin: 24px 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.search-load-more {
+  display: block;
+  margin: 24px auto 0;
+}
+
+@media (max-width: 1000px) {
+  .search-body.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search-body.with-panel .search-panel {
+    display: none;
+  }
+}

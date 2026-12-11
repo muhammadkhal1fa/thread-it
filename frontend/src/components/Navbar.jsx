@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import SearchBar from './SearchBar.jsx'
 import './Navbar.css'
 
-export default function Navbar({ onGoHome, onOpenSettings }) {
+export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
   const menuRef = useRef(null)
@@ -38,7 +38,7 @@ export default function Navbar({ onGoHome, onOpenSettings }) {
         thread-it
       </a>
 
-      <SearchBar />
+      <SearchBar onSearch={onSearch} />
 
       <nav className="navbar-actions">
         <button type="button" className="btn btn-grey">Sign Up</button>
