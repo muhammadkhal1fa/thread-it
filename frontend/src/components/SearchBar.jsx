@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { getUserIcon } from '../utils/format.js'
 import './SearchBar.css'
 
 // wait this long after the last keystroke before asking the backend
@@ -34,15 +35,8 @@ function toItems(data) {
   return items
 }
 
-// suggest returns the stored pfp value, which is only usable as an image if it is already a full url
-function getUserIcon(pfp) {
-  if (pfp && pfp.startsWith('http')) {
-    return pfp
-  }
-  return '/user-icon.png'
-}
-
-export default function SearchBar() {
+// onSearch(query) is called when enter is pressed with no suggestion highlighted (opens the results page)
+export default function SearchBar({ onSearch }) {
   const [query, setQuery] = useState('')
   const [items, setItems] = useState([])
   const [isOpen, setIsOpen] = useState(false)
@@ -136,10 +130,16 @@ export default function SearchBar() {
   const handleSubmit = (e) => {
     e.preventDefault()
 
-    // enter on a highlighted suggestion opens it.
-    // enter with nothing highlighted is for the search results page, which isn't built yet
+    // enter on a highlighted suggestion opens it, otherwise enter opens the search results page
     if (isOpen && activeIndex >= 0 && activeIndex < items.length) {
       window.location.href = items[activeIndex].href
+      return
+    }
+
+    const trimmed = query.trim()
+    if (trimmed.length > 0 && onSearch) {
+      setIsOpen(false)
+      onSearch(trimmed)
     }
   }
 
