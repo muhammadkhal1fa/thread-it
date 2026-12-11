@@ -93,8 +93,16 @@ const getById = async (req, res) => {
     }
 
     //private community only members can see it
-    if (!(await postService.canViewPost(req.session.userId, post.community))) { //refreshed by yahia
-      return res.status(404).json({ error: "Post not found" }); //we send 404 
+    if (!(await postService.canViewPost(req.session.userId, post.community))) {
+      //refreshed by yahia
+      return res.status(404).json({ error: "Post not found" }); //we send 404
+    }
+
+    // log the view for loggedin users
+    if (req.session.userId) {
+      postService
+        .logView(req.session.userId, postId)
+        .catch((err) => console.error("Error logging view:", err.message));
     }
 
     return res.status(200).json(post);

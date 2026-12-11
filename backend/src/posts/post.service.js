@@ -1,6 +1,7 @@
 const pool = require("../config/db"); //load db connection
 const redis = require("../config/cache");
 const communityService = require("../communities/community.service");
+const reccService = require("../ReccSys/reccsys.service");
 
 const createPost = async ({
   communityId,
@@ -39,6 +40,7 @@ const createPost = async ({
     );
     await client.query("COMMIT"); //commit both user update and post cretion
     await redis.invalidatePattern(`community_posts:${communityId}:*`);
+    reccService.embedPost(result.rows[0].post_id); // embed new post
     return result.rows[0];
   } catch (err) {
     await client.query("ROLLBACK"); //incase of error rollback
@@ -115,6 +117,11 @@ const updatePost = async (postId, updates) => {
   const post = result.rows[0] || null;
   if (post)
     await redis.invalidatePattern(`community_posts:${post.community_id}:*`);
+
+  // recc re-embed only when body or flair change
+  if (post && (updates.body !== undefined || updates.flair !== undefined)) {
+    reccService.embedPost(postId);
+  }
   return post;
 };
 
@@ -213,6 +220,99 @@ const getPostDetail = async (postId, userId) => {
   };
 };
 
+// RECC: same select as getPostDetail ($2 = user), for many posts at once
+const FEED_SELECT = `
+  SELECT p.*,
+         u.username, u.displayname, u.pfp,
+         c.name AS community_name, c.visibility,
+         v.vote_type
+  FROM posts p
+  JOIN users u ON u.user_id = p.author_id
+  JOIN communities c ON c.community_id = p.community_id
+  LEFT JOIN post_votes v
+    ON v.post_id = p.post_id AND v.user_id = $2`;
+
+// RECC: same shape getPostDetail returns
+const formatPost = (row, userId) => ({
+  post_id: row.post_id,
+  title: row.title,
+  body: row.body,
+  image: row.image,
+  video: row.video,
+  flair: row.flair,
+  tag: row.tag,
+  date_of_publish: row.date_of_publish,
+  updated_at: row.updated_at,
+  comment_count: row.comment_count,
+  author: {
+    user_id: row.author_id,
+    username: row.username,
+    displayname: row.displayname,
+    pfp: row.pfp,
+  },
+  community: {
+    community_id: row.community_id,
+    name: row.community_name,
+    visibility: row.visibility,
+  },
+  upvotes: row.upvotes,
+  downvotes: row.downvotes,
+  score: row.upvotes - row.downvotes,
+  user_vote: row.vote_type ?? 0,
+  can_edit: row.author_id === userId,
+});
+
+// RECC: full posts for the recommender's ids, keeping its ranked order
+const getPostsByIds = async (postIds, userId) => {
+  if (!postIds.length) return [];
+  const result = await pool.query(
+    `${FEED_SELECT}
+     WHERE p.post_id = ANY($1::int[]) AND p.is_removed = FALSE`,
+    [postIds, userId ?? null],
+  );
+  const byId = new Map(
+    result.rows.map((row) => [row.post_id, formatPost(row, userId)]),
+  );
+  return postIds.map((id) => byId.get(id)).filter(Boolean);
+};
+
+// hot posts to fill the feed if little posts returned by recommender
+// excludeIds = posts already in the feed, onlyJoined = only the users communities
+const getHotPosts = async (
+  userId,
+  limit,
+  excludeIds = [],
+  onlyJoined = false,
+) => {
+  const result = await pool.query(
+    `${FEED_SELECT}
+     WHERE p.is_removed = FALSE
+       AND p.post_id <> ALL($3::int[])
+       AND (c.visibility = 'public'
+            OR EXISTS (SELECT 1 FROM community_members m
+                       WHERE m.community_id = p.community_id AND m.user_id = $2))
+       AND ($2::int IS NULL OR p.author_id <> $2)
+       AND NOT EXISTS (SELECT 1 FROM post_views pv
+                       WHERE pv.user_id = $2 AND pv.post_id = p.post_id)
+       AND NOT EXISTS (SELECT 1 FROM post_votes pvote
+                       WHERE pvote.user_id = $2 AND pvote.post_id = p.post_id)
+       AND (NOT $4 OR p.community_id IN (
+              SELECT community_id FROM community_members WHERE user_id = $2))
+     ORDER BY ${SORT_OPTIONS.hot}, p.post_id DESC
+     LIMIT $1`,
+    [limit, userId ?? null, excludeIds, onlyJoined],
+  );
+  return result.rows.map((row) => formatPost(row, userId));
+};
+
+// remember that this user opened this post
+const logView = (userId, postId) =>
+  pool.query(
+    `INSERT INTO post_views (user_id, post_id) VALUES ($1, $2)
+     ON CONFLICT (user_id, post_id) DO UPDATE SET viewed_at = NOW()`,
+    [userId, postId],
+  );
+
 //removed posts from mods get flagged with is removed but dont actually get removed from db
 module.exports = {
   createPost,
@@ -224,4 +324,7 @@ module.exports = {
   removePost,
   canViewPost,
   getPostDetail,
+  getPostsByIds,
+  getHotPosts,
+  logView,
 };
