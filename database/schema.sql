@@ -138,6 +138,9 @@ CREATE TABLE comment_votes (
         REFERENCES comments(post_id, comment_id) ON DELETE CASCADE
 );
 
+ALTER TABLE post_votes    ADD COLUMN voted_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE comment_votes ADD COLUMN voted_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE TABLE session (
     sid VARCHAR PRIMARY KEY,
     sess JSON NOT NULL,
