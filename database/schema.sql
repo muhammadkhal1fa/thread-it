@@ -41,6 +41,8 @@ CREATE TABLE communities (
     weekly_visitors INT NOT NULL DEFAULT 0,
     weekly_contributions INT NOT NULL DEFAULT 0,
     rules TEXT,
+    image TEXT,
+    banner_image TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
