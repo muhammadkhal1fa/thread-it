@@ -3,10 +3,12 @@ import SearchBar from './SearchBar.jsx'
 import './Navbar.css'
 
 export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
+  // menu here is the more options button (the three beeg dots)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
   const menuRef = useRef(null)
 
+  // while the dropdown is open, close it when the user clicks anywhere outside it
   useEffect(() => {
     if (!isMenuOpen) return
 
@@ -24,7 +26,8 @@ export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
   }, [isMenuOpen])
 
   return (
-    <header className="navbar">
+    // main logo
+    <header className="navbar"> 
       <a
         className="navbar-logo"
         href="/"
@@ -37,9 +40,9 @@ export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
       >
         thread-it
       </a>
-
+      
       <SearchBar onSearch={onSearch} />
-
+      
       <nav className="navbar-actions">
         <button type="button" className="btn btn-grey">Sign Up</button>
         <button type="button" className="btn btn-primary">Log In</button>
@@ -49,13 +52,11 @@ export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
             type="button"
             className={isMenuOpen ? 'navbar-more open' : 'navbar-more'}
             onClick={() => setIsMenuOpen((prev) => !prev)}
-            aria-haspopup="menu"
-            aria-expanded={isMenuOpen}
-            aria-label="More options"
           >
             •••
           </button>
 
+          {/* drop down menu is shown only when menu is open*/}
           {isMenuOpen && (
             <div className="navbar-more-menu" role="menu">
               <button
@@ -76,8 +77,6 @@ export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
               <button
                 type="button"
                 className="navbar-more-item"
-                role="menuitemcheckbox"
-                aria-checked={isDarkMode}
                 onClick={() => setIsDarkMode((prev) => !prev)}
               >
                 <span className="navbar-more-item-content">
@@ -86,7 +85,6 @@ export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
                 </span>
                 <span
                   className={isDarkMode ? 'navbar-more-toggle on' : 'navbar-more-toggle'}
-                  aria-hidden="true"
                 >
                   <span className="navbar-more-toggle-knob" />
                 </span>

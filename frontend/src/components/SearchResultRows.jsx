@@ -1,10 +1,9 @@
 import { countLabel, getUserIcon } from '../utils/format.js'
 import './SearchResultRows.css'
 
-// a community from /search?type=communities:
-// { community_id, name, description, member_count, weekly_visitors?, weekly_contributions? }
+// component rows for search results constructed from the community result from the /search
+// endpoint
 export function CommunityRow({ community }) {
-  // the weekly numbers are shown when the backend sends them, otherwise the member count
   let stats = countLabel(community.member_count, 'member', 'members')
   if (community.weekly_visitors !== undefined) {
     stats = countLabel(community.weekly_visitors, 'weekly visitor', 'weekly visitors')
@@ -26,7 +25,7 @@ export function CommunityRow({ community }) {
   )
 }
 
-// a user from /search?type=users: { user_id, username, displayname, pfp, karma }
+// same thing but for users
 export function UserRow({ user }) {
   return (
     <a className="result-row" href={'/u/' + user.username}>
