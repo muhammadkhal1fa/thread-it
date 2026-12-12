@@ -1,0 +1,151 @@
+.community-sidebar {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+}
+
+.community-sidebar-card {
+  padding: 18px 18px 20px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.community-sidebar-name {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--black);
+  overflow-wrap: anywhere;
+}
+
+.community-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.community-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.community-meta-item svg {
+  flex-shrink: 0;
+}
+
+.community-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.community-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.community-stat-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--black);
+  line-height: 1.2;
+}
+
+.community-stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.community-sidebar-divider {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.community-sidebar-heading {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.community-description {
+  margin: 0;
+  color: var(--black);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.community-rules-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.community-rule-item {
+  border-radius: 8px;
+}
+
+.community-rule-item + .community-rule-item {
+  margin-top: 2px;
+}
+
+.community-rule-trigger {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--black);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.community-rule-trigger:hover {
+  background: var(--hover);
+}
+
+.community-rule-number {
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.community-rule-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.community-rule-chevron {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.community-rule-chevron.open {
+  transform: rotate(180deg);
+}
+
+.community-rule-desc {
+  margin: 0 0 8px;
+  padding: 0 12px 4px 36px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
