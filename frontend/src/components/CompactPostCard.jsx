@@ -11,6 +11,16 @@ export default function CompactPostCard({ post, highlight }) {
     placeHref = '/t/' + post.community
   }
 
+  // thumbnail only appears on posts that have images (duh)
+  let thumbnail = null
+  if (post.image) {
+    thumbnail = (
+      <a href={'/post/' + post.post_id}>
+        <img className="compact-post-thumb" src={post.image} alt="" />
+      </a>
+    )
+  }
+
   return (
     <article className="compact-post">
       <div className="compact-post-main">
@@ -30,11 +40,7 @@ export default function CompactPostCard({ post, highlight }) {
         </div>
       </div>
 
-      {post.image && (
-        <a href={'/post/' + post.post_id}>
-          <img className="compact-post-thumb" src={post.image} alt="" />
-        </a>
-      )}
+      {thumbnail}
     </article>
   )
 }
@@ -45,20 +51,24 @@ function highlightWords(text, query) {
     return text
   }
 
+  // split words by any lenght of whitespace characters (\s+)
   const words = query.trim().split(/\s+/).filter((word) => word.length > 0)
-  if (words.length === 0) {
+  if (words.length === 0) { // if no words then nothing to match with
     return text
   }
 
   // escape regex characters so a query like "c++" is matched literally
   const escaped = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+
+  // gi means global and case-insensitive (global meaning dont stop at the first match)
+  // here we are searching for a pattern of /word1 | word2 | word3 / over a string
   const pattern = new RegExp('(' + escaped.join('|') + ')', 'gi')
 
   const parts = text.split(pattern)
+
   return parts.map((part, index) => {
-    if (index % 2 === 1) {
-      return <strong key={index}>{part}</strong>
-    }
-    return part
+    const isMatch = index % 2 === 1
+
+    return isMatch ? <strong key={index}>{part}</strong> : part
   })
 }

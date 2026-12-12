@@ -45,11 +45,11 @@ export default function SearchBar({ onSearch }) {
   const [activeIndex, setActiveIndex] = useState(-1)
   const wrapperRef = useRef(null)
 
-  // fetch suggestions whenever the text changes (debounced)
+  // fetch suggestions whenever the text changes 
   useEffect(() => {
     const trimmed = query.trim()
 
-    // the dropdown is hidden for an empty query, so there's nothing to fetch
+    // if query is empty we don't show anything
     if (trimmed.length === 0) return
 
     // cancels the request if the user keeps typing, so an old answer can't replace a newer one
@@ -58,7 +58,7 @@ export default function SearchBar({ onSearch }) {
     const timer = setTimeout(async () => {
       try {
         const response = await fetch('/api/search/suggest?q=' + encodeURIComponent(trimmed), {
-          signal: controller.signal,
+          signal: controller.signal, // so that we can abort the request at any time
         })
         if (!response.ok) {
           throw new Error('suggest failed with status ' + response.status)
@@ -69,7 +69,7 @@ export default function SearchBar({ onSearch }) {
         setActiveIndex(-1)
       } catch (err) {
         if (err.name === 'AbortError') {
-          return
+          return // if abort error then we ignore it because it's pretty much intended
         }
         console.error('Error fetching search suggestions:', err)
         setItems([])
