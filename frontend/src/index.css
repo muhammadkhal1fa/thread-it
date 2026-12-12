@@ -7,11 +7,14 @@
   --border: rgba(0, 0, 0, 0.12);
   --muted: rgba(0, 0, 0, 0.6);
   --hover: rgba(0, 0, 0, 0.05);
-  --grey: #E5EBEE;
+  --grey: #e5ebee;
   --link: #0045ac;
 
+  --text: rgb(51, 61, 66);
+  --text-strong: #0f1a1c;
+
   /* Reddit's font is Reddit Sans absolute cinema */
-  --font: 'Reddit Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font: "Reddit Sans", system-ui, "Segoe UI", Roboto, sans-serif;
   --radius: 999px;
 
   font: 14px/1.4 var(--font);
