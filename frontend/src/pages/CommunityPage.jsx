@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import LoginPanel from '../components/LoginPanel.jsx'
+import LeftNav from '../components/LeftNav.jsx'
 import SortTabs from '../components/SortTabs.jsx'
 import CompactPostCard from '../components/CompactPostCard.jsx'
 import CommunityHeader from '../components/CommunityHeader.jsx'
@@ -16,7 +17,7 @@ import {
 } from '../api/community.js'
 import './CommunityPage.css'
 
-export default function CommunityPage({ communityName, onOpenAuth }) {
+export default function CommunityPage({ communityName, currentUser, onOpenAuth }) {
   const [isJoined, setIsJoined] = useState(false)
   const [sortBy, setSortBy] = useState('Hot')
   const [communityId, setCommunityId] = useState(null)
@@ -171,7 +172,11 @@ export default function CommunityPage({ communityName, onOpenAuth }) {
     return (
       <div className="community-page">
         <div className="community-page-left">
-          <LoginPanel onOpenAuth={onOpenAuth} />
+          {currentUser ? (
+            <LeftNav />
+          ) : (
+            <LoginPanel onOpenAuth={onOpenAuth} />
+          )}
         </div>
         <main className="community-page-main">
           <div className="community-page-inner">
@@ -185,7 +190,11 @@ export default function CommunityPage({ communityName, onOpenAuth }) {
   return (
     <div className="community-page">
       <div className="community-page-left">
-        <LoginPanel onOpenAuth={onOpenAuth} />
+        {currentUser ? (
+          <LeftNav />
+        ) : (
+          <LoginPanel onOpenAuth={onOpenAuth} />
+        )}
       </div>
 
       <main className="community-page-main">

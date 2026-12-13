@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import LoginPanel from "../components/LoginPanel.jsx";
+import LeftNav from "../components/LeftNav.jsx";
 import SortTabs from "../components/SortTabs.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import PostCard from "../components/PostCard.jsx";
 import { joinCommunity, NOT_LOGGED_IN } from "../api/community.js";
 import "./HomePage.css";
 
-export default function HomePage({ onOpenAuth }) {
+export default function HomePage({ currentUser, onOpenAuth }) {
   const [posts, setPosts] = useState([]); //either contains posts or doenst
   const [loading, setLoading] = useState(true); //start in waiting state
   const [error, setError] = useState(false); //start with no error
@@ -67,7 +68,11 @@ export default function HomePage({ onOpenAuth }) {
   return (
     <div className="home">
       <div className="home-left">
-        <LoginPanel onOpenAuth={onOpenAuth} />
+        {currentUser ? (
+          <LeftNav active="home" />
+        ) : (
+          <LoginPanel onOpenAuth={onOpenAuth} />
+        )}
       </div>
       <main className="home-center">
         <div className="home-feed">

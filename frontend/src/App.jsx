@@ -34,6 +34,23 @@ export default function App() {
   const [communityName, setCommunityName] = useState(() => getCommunityNameFromPath(window.location.pathname))
   // which auth pop up is open: '' (none), 'login' or 'signup'
   const [authMode, setAuthMode] = useState('')
+  // the logged in user, or null when nobody is logged in
+  const [currentUser, setCurrentUser] = useState(null)
+
+  // ask the backend who is logged in (the session cookie decides)
+  useEffect(() => {
+    const loadCurrentUser = async () => {
+      try {
+        const res = await fetch('/api/auth/me')
+        if (!res.ok) return
+        const data = await res.json()
+        setCurrentUser(data.user)
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    loadCurrentUser()
+  }, [])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -86,13 +103,13 @@ export default function App() {
     setPage('search')
   }
 
-  let content = <HomePage onOpenAuth={setAuthMode} />
+  let content = <HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />
   if (page === 'settings') {
     content = <SettingsPage />
   } else if (page === 'search') {
     content = <SearchPage key={searchQuery} query={searchQuery} />
   } else if (page === 'community') {
-    content = <CommunityPage key={communityName} communityName={communityName} onOpenAuth={setAuthMode} />
+    content = <CommunityPage key={communityName} communityName={communityName} currentUser={currentUser} onOpenAuth={setAuthMode} />
   }
 
   return (
@@ -111,6 +128,10 @@ export default function App() {
           mode={authMode}
           onClose={() => setAuthMode('')}
           onSwitchMode={setAuthMode}
+          onLoggedIn={(user) => {
+            setCurrentUser(user)
+            setAuthMode('')
+          }}
         />
       )}
     </>

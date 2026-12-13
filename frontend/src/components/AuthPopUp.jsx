@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
+import { login, register } from '../api/auth.js'
 import './AuthPopUp.css'
 
 
-export default function AuthPopUp({ mode, onClose, onSwitchMode }) {
+export default function AuthPopUp({ mode, onClose, onSwitchMode, onLoggedIn }) {
   const [identifier, setIdentifier] = useState('')
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   // close on Escape
   useEffect(() => {
@@ -26,9 +29,24 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode }) {
     canSubmit = identifier.trim() !== '' && password !== ''
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    // haven't connected it to the backend yet
+    if (!canSubmit || isSubmitting) return
+
+    setIsSubmitting(true)
+    setError('')
+    try {
+      let user = null
+      if (isSignup) {
+        user = await register(email.trim(), username.trim(), password)
+      } else {
+        user = await login(identifier.trim(), password)
+      }
+      onLoggedIn(user)
+    } catch (err) {
+      setError(err.message)
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -58,6 +76,8 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode }) {
             </>
           )}
 
+          {error && <p className="auth-error">{error}</p>}
+
           <p className="auth-switch">
             {isSignup ? 'Already a threadditor? ' : 'New to thread-it? '}
             <button
@@ -69,7 +89,7 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode }) {
             </button>
           </p>
 
-          <button type="submit" className="auth-submit" disabled={!canSubmit}>
+          <button type="submit" className="auth-submit" disabled={!canSubmit || isSubmitting}>
             {isSignup ? 'Continue' : 'Log In'}
           </button>
         </form>
