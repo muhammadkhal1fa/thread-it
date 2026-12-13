@@ -6,7 +6,10 @@ export async function findCommunityByName(name) {
     offset: '0',
   })
   const response = await fetch('/api/search?' + params.toString())
-  if (!response.ok) throw new Error('Community lookup failed')
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new Error(data?.error || `Community lookup failed (HTTP ${response.status})`)
+  }
 
   const data = await response.json()
   return (data.results || []).find(

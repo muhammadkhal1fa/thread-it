@@ -4,7 +4,6 @@ import SortTabs from '../components/SortTabs.jsx'
 import CompactPostCard from '../components/CompactPostCard.jsx'
 import CommunityHeader from '../components/CommunityHeader.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
-import { getCommunityData } from '../data/communities.js'
 import {
   createCommunityPost,
   fetchCommunity,
@@ -17,12 +16,13 @@ import {
 import './CommunityPage.css'
 
 export default function CommunityPage({ communityName }) {
-  const fallbackCommunity = useMemo(() => getCommunityData(communityName), [communityName])
-
   const [isJoined, setIsJoined] = useState(false)
   const [sortBy, setSortBy] = useState('Hot')
   const [communityId, setCommunityId] = useState(null)
-  const [community, setCommunity] = useState(fallbackCommunity)
+  const [community, setCommunity] = useState(null)
+  const [communityStatus, setCommunityStatus] = useState('loading')
+  const [communityError, setCommunityError] = useState('')
+  const [rulesError, setRulesError] = useState('')
   const [apiPosts, setApiPosts] = useState([])
   const [postError, setPostError] = useState('')
   const [createdPosts, setCreatedPosts] = useState([])
@@ -31,46 +31,50 @@ export default function CommunityPage({ communityName }) {
   const [draftImage, setDraftImage] = useState('')
 
   useEffect(() => {
-    setCommunity(fallbackCommunity)
-    setCommunityId(null)
-    setApiPosts([])
-    setPostError('')
-
     let cancelled = false
     findCommunityByName(communityName).then(async (searchResult) => {
-        if (!searchResult || cancelled) return
+      if (cancelled) return
+      if (!searchResult) {
+        setCommunityStatus('not-found')
+        return
+      }
 
-        const [backendCommunity, rules] = await Promise.all([
-          fetchCommunity(searchResult.community_id),
-          fetchCommunityRules(searchResult.community_id).catch(() => []),
-        ])
-        if (cancelled) return
+      const backendCommunity = await fetchCommunity(searchResult.community_id)
+      if (cancelled) return
 
-        setCommunityId(searchResult.community_id)
-        setCommunity({
-          ...fallbackCommunity,
-          name: backendCommunity.name,
-          banner: backendCommunity.banner_image || fallbackCommunity.banner,
-          pfp: backendCommunity.image || fallbackCommunity.pfp,
-          created_at: backendCommunity.created_at || fallbackCommunity.created_at,
-          visibility: backendCommunity.visibility
-            ? backendCommunity.visibility[0].toUpperCase() + backendCommunity.visibility.slice(1)
-            : fallbackCommunity.visibility,
-          weekly_visitors: backendCommunity.weekly_visitors ?? fallbackCommunity.weekly_visitors,
-          weekly_contributions:
-            backendCommunity.weekly_contributions ?? fallbackCommunity.weekly_contributions,
-          description: backendCommunity.description || fallbackCommunity.description,
-          rules: rules.length ? rules : fallbackCommunity.rules,
-        })
-      }).catch((error) => {
-        if (!cancelled)
-          setPostError(error.message)
+      setCommunityId(searchResult.community_id)
+      setCommunity({
+        name: backendCommunity.name,
+        banner: backendCommunity.banner_image,
+        pfp: backendCommunity.image,
+        created_at: backendCommunity.created_at,
+        visibility: backendCommunity.visibility
+          ? backendCommunity.visibility[0].toUpperCase() + backendCommunity.visibility.slice(1)
+          : 'Public',
+        weekly_visitors: backendCommunity.weekly_visitors,
+        weekly_contributions: backendCommunity.weekly_contributions,
+        description: backendCommunity.description,
+        rules: [],
       })
+      setCommunityStatus('ready')
+
+      try {
+        const rules = await fetchCommunityRules(searchResult.community_id)
+        if (!cancelled) setCommunity((current) => ({ ...current, rules }))
+      } catch (error) {
+        if (!cancelled) setRulesError(error.message)
+      }
+    }).catch((error) => {
+      if (!cancelled) {
+        setCommunityError(error.message)
+        setCommunityStatus('error')
+      }
+    })
 
     return () => {
       cancelled = true
     }
-  }, [communityName, fallbackCommunity])
+  }, [communityName])
 
   useEffect(() => {
     if (!communityId) return
@@ -81,7 +85,7 @@ export default function CommunityPage({ communityName }) {
         setApiPosts(data.posts.map((post) => ({
           ...post,
           author: post.author_username || post.author?.username || 'unknown',
-          community: post.community_name || post.community?.name || community.name,
+          community: post.community_name || post.community?.name || communityName,
           score: post.score ?? (post.upvotes - post.downvotes),
         })))
       })
@@ -92,14 +96,11 @@ export default function CommunityPage({ communityName }) {
     return () => {
       cancelled = true
     }
-  }, [communityId, sortBy, community.name])
+  }, [communityId, sortBy, communityName])
 
   const allPosts = useMemo(
-    () => [
-      ...createdPosts,
-      ...(communityId ? apiPosts : fallbackCommunity.posts),
-    ],
-    [createdPosts, apiPosts, communityId, fallbackCommunity.posts]
+    () => [...createdPosts, ...apiPosts],
+    [createdPosts, apiPosts]
   )
 
   const handleCreateSubmit = async (event) => {
@@ -149,6 +150,27 @@ export default function CommunityPage({ communityName }) {
     } catch (error) {
       setPostError(error.message)
     }
+  }
+
+  if (communityStatus !== 'ready') {
+    const message = communityStatus === 'loading'
+      ? 'Loading community...'
+      : communityStatus === 'not-found'
+        ? `Community t/${communityName} was not found.`
+        : communityError
+
+    return (
+      <div className="community-page">
+        <div className="community-page-left">
+          <LoginPanel />
+        </div>
+        <main className="community-page-main">
+          <div className="community-page-inner">
+            <p className="community-feed-empty">{message}</p>
+          </div>
+        </main>
+      </div>
+    )
   }
 
   return (
@@ -203,6 +225,7 @@ export default function CommunityPage({ communityName }) {
 
               <SortTabs selected={sortBy} onSelect={setSortBy} />
 
+              {rulesError && <p className="community-feed-empty">{rulesError}</p>}
               {postError && <p className="community-feed-empty">{postError}</p>}
 
               {allPosts.length > 0 ? (

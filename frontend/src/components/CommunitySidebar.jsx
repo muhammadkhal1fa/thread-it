@@ -41,17 +41,19 @@ export default function CommunitySidebar({ community }) {
           </div>
         </div>
 
-        {/* Weekly visitors & weekly contributions */}
-        <div className="community-stats-grid">
-          <div className="community-stat">
-            <span className="community-stat-value">{formatCount(community.weekly_visitors)}</span>
-            <span className="community-stat-label">Weekly visitors</span>
-          </div>
-          <div className="community-stat">
-            <span className="community-stat-value">{formatCount(community.weekly_contributions)}</span>
-            <span className="community-stat-label">Weekly contributions</span>
-          </div>
-        </div>
+        {typeof community.weekly_visitors === 'number' &&
+          typeof community.weekly_contributions === 'number' && (
+            <div className="community-stats-grid">
+              <div className="community-stat">
+                <span className="community-stat-value">{formatCount(community.weekly_visitors)}</span>
+                <span className="community-stat-label">Weekly visitors</span>
+              </div>
+              <div className="community-stat">
+                <span className="community-stat-value">{formatCount(community.weekly_contributions)}</span>
+                <span className="community-stat-label">Weekly contributions</span>
+              </div>
+            </div>
+          )}
 
         <hr className="community-sidebar-divider" />
 
