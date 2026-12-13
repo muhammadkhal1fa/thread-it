@@ -3,10 +3,20 @@ import Navbar from './components/Navbar.jsx'
 import HomePage from './pages/HomePage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
+import CommunityPage from './pages/CommunityPage.jsx'
+
+function getCommunityNameFromPath(pathname) {
+  const match = pathname.match(/^\/t\/([^/]+)\/?$/) 
+  //community names must follow a certain "/t/Expedition33" or like "/t/Expedition33/"
+  //.match returns null if the community path is written incorrectly 
+  if (!match) return ''
+  return decodeURIComponent(match[1]) //because match [1] conatins the community name "Expedition33"
+}
 
 function getPageFromPath(pathname) {
   if (pathname === '/settings') return 'settings'
   if (pathname === '/search') return 'search'
+  if (getCommunityNameFromPath(pathname)) return 'community'
   return 'home'
 }
 
@@ -20,15 +30,40 @@ function getSearchQueryFromUrl() {
 export default function App() {
   const [page, setPage] = useState(() => getPageFromPath(window.location.pathname))
   const [searchQuery, setSearchQuery] = useState(getSearchQueryFromUrl)
+  const [communityName, setCommunityName] = useState(() => getCommunityNameFromPath(window.location.pathname))
 
   useEffect(() => {
     const handlePopState = () => {
       setPage(getPageFromPath(window.location.pathname))
       setSearchQuery(getSearchQueryFromUrl())
+      setCommunityName(getCommunityNameFromPath(window.location.pathname))
+    }
+
+    const handleCommunityLinkClick = (event) => {
+      const link = event.target.closest('a[href^="/t/"]') 
+      //checks that whatever the element clicked on is for a community
+      // that its surrounded by an a href element containing the link to the community
+      if (!link) return
+
+      const nextCommunity = getCommunityNameFromPath(new URL(link.href).pathname)
+      if (!nextCommunity) return
+
+      event.preventDefault() //stops the browser from following the link normally
+      const targetPath = '/t/' + encodeURIComponent(nextCommunity)
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath) //pushing into the history of the browser (to be able to get back and forward buttons to work)
+      }
+      setCommunityName(nextCommunity)
+      setPage('community')
+      window.scrollTo(0, 0) //scroll page to top
     }
 
     window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
+    document.addEventListener('click', handleCommunityLinkClick)
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+      document.removeEventListener('click', handleCommunityLinkClick)
+    }
   }, [])
 
   const navigate = (nextPage) => {
@@ -53,6 +88,8 @@ export default function App() {
     content = <SettingsPage />
   } else if (page === 'search') {
     content = <SearchPage key={searchQuery} query={searchQuery} />
+  } else if (page === 'community') {
+    content = <CommunityPage key={communityName} communityName={communityName} />
   }
 
   return (

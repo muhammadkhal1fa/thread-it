@@ -1,0 +1,81 @@
+/* Matches HomePage's outer grid: fixed left LoginPanel, centered community content on the right */
+.community-page {
+  display: grid;
+  grid-template-columns: 336px 1fr;
+  gap: 16px;
+  padding: 18px 18px 40px;
+}
+
+.community-page-main {
+  min-width: 0;
+}
+
+.community-page-inner {
+  max-width: 1256px;
+  margin: 0 auto;
+}
+
+.community-page-body {
+  display: grid;
+  grid-template-columns: minmax(0, 864px) 364px;
+  justify-content: center;
+  align-items: start;
+  gap: 28px;
+}
+
+.community-feed {
+  min-width: 0;
+}
+
+.community-feed-empty {
+  margin: 28px 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.community-create-box {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--white);
+}
+
+.community-create-box h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.community-create-input {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--white);
+}
+
+.community-create-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 1180px) {
+  .community-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-page-left {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .community-page-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

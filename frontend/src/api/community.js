@@ -1,0 +1,75 @@
+export async function findCommunityByName(name) {
+  const params = new URLSearchParams({
+    q: name,
+    type: 'communities',
+    limit: '100',
+    offset: '0',
+  })
+  const response = await fetch('/api/search?' + params.toString())
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new Error(data?.error || `Community lookup failed (HTTP ${response.status})`)
+  }
+
+  const data = await response.json()
+  return (data.results || []).find(
+    (community) => community.name.toLowerCase() === name.toLowerCase()
+  ) || null
+}
+
+export async function fetchCommunity(communityId) {
+  const response = await fetch(`/api/communities/${communityId}`)
+  if (!response.ok) throw new Error('Could not load community')
+  return response.json()
+}
+
+export async function fetchCommunityRules(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/rules`)
+  if (!response.ok) throw new Error('Could not load community rules')
+  return response.json()
+}
+
+export async function fetchCommunityPosts(communityId, sort) {
+  const params = new URLSearchParams({
+    communityId: String(communityId),
+    sort,
+    page: '1',
+  })
+  const response = await fetch('/api/post?' + params.toString())
+  if (!response.ok) throw new Error('Could not load community posts')
+  return response.json()
+}
+
+export async function joinCommunity(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/join`, {
+    method: 'POST',
+  })
+  if (!response.ok) throw new Error('Could not join community')
+  return response.json()
+}
+
+export async function leaveCommunity(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/leave`, {
+    method: 'DELETE',
+  })
+  if (!response.ok) throw new Error('Could not leave community')
+  return response.json()
+}
+
+export async function createCommunityPost(communityId, title, body, image) {
+  const response = await fetch('/api/post', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      communityId,
+      title,
+      body,
+      image: image || null,
+    }),
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new Error(data?.error || 'Could not create post')
+  }
+  return response.json()
+}
