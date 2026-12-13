@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
 import CommunityPage from './pages/CommunityPage.jsx'
+import AuthPopUp from './components/AuthPopUp.jsx'
 
 function getCommunityNameFromPath(pathname) {
   const match = pathname.match(/^\/t\/([^/]+)\/?$/) 
@@ -31,6 +32,8 @@ export default function App() {
   const [page, setPage] = useState(() => getPageFromPath(window.location.pathname))
   const [searchQuery, setSearchQuery] = useState(getSearchQueryFromUrl)
   const [communityName, setCommunityName] = useState(() => getCommunityNameFromPath(window.location.pathname))
+  // which auth pop up is open: '' (none), 'login' or 'signup'
+  const [authMode, setAuthMode] = useState('')
 
   useEffect(() => {
     const handlePopState = () => {
@@ -83,13 +86,13 @@ export default function App() {
     setPage('search')
   }
 
-  let content = <HomePage />
+  let content = <HomePage onOpenAuth={setAuthMode} />
   if (page === 'settings') {
     content = <SettingsPage />
   } else if (page === 'search') {
     content = <SearchPage key={searchQuery} query={searchQuery} />
   } else if (page === 'community') {
-    content = <CommunityPage key={communityName} communityName={communityName} />
+    content = <CommunityPage key={communityName} communityName={communityName} onOpenAuth={setAuthMode} />
   }
 
   return (
@@ -98,8 +101,18 @@ export default function App() {
         onGoHome={() => navigate('home')}
         onOpenSettings={() => navigate('settings')}
         onSearch={openSearch}
+        onOpenAuth={setAuthMode}
       />
       {content}
+
+      {authMode !== '' && (
+        <AuthPopUp
+          key={authMode}
+          mode={authMode}
+          onClose={() => setAuthMode('')}
+          onSwitchMode={setAuthMode}
+        />
+      )}
     </>
   )
 }
