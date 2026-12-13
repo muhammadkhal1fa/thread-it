@@ -172,11 +172,12 @@ const canViewPost = async (userId, community) => {
 
 const getPostDetail = async (postId, userId) => {
   const result = await pool.query(
-    `SELECT p.*,
-    u.username, u.displayname, u.pfp,          
-    c.name AS community_name, c.visibility,
-    v.vote_type   
-                                          
+    `SELECT p.post_id, p.title, p.body, p.image, p.video, p.flair, p.tag,
+            p.date_of_publish, p.updated_at, p.comment_count,
+            p.author_id, p.community_id, p.upvotes, p.downvotes,
+            u.username, u.displayname, u.pfp,
+            c.name AS community_name, c.visibility,
+            v.vote_type
      FROM posts p
      JOIN users u ON u.user_id = p.author_id
      JOIN communities c ON c.community_id = p.community_id

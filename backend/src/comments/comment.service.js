@@ -1,5 +1,17 @@
 const pool = require("../config/db");
 const redis = require('../config/cache');
+const withTransaction = require('../config/transaction');
+
+const POST_NOT_FOUND = 'POST_NOT_FOUND';
+const PARENT_NOT_FOUND = 'PARENT_NOT_FOUND';
+const PARENT_DELETED = 'PARENT_DELETED';
+
+const fail = (code, message) => {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+};
+
 
 // all comments of one post with the author info
 const getCommentsByPost = async (postId) => {
@@ -24,25 +36,7 @@ const buildCommentTree = (rows, userId) => {
   const byId = new Map();
 
   rows.forEach((row) => {
-    byId.set(row.comment_id, {
-      comment_id: row.comment_id,
-      parent_comment_id: row.parent_comment_id,
-      depth: row.depth,
-      body: row.body,
-      author: row.author_id === null ? null : {
-        user_id: row.author_id,
-        username: row.username,
-        displayname: row.displayname,
-        pfp: row.pfp,
-      },
-      created_at: row.created_at,
-      updated_at: row.updated_at,
-      is_deleted: row.is_deleted,
-      is_removed: row.is_removed,
-      reply_count: row.reply_count,
-      can_edit: userId !== undefined && row.author_id === userId,
-      replies: [],
-    });
+    byId.set(row.comment_id, toNode(row, userId));
   });
 
   //attach every node to its parent
@@ -94,11 +88,113 @@ const countTree = (nodes) => {
   return total;
 };
 
+// creates a comment or a reply in one transaction and returns it as a tree node
+const createComment = async (postId, userId, text, parentId) => {
+  const row = await withTransaction(async (client) => {
+    // 1. lock the post and take the next comment id
+    const postResult = await client.query(
+      `UPDATE posts SET last_comment_id = last_comment_id + 1
+       WHERE post_id = $1 AND is_removed = FALSE
+       RETURNING last_comment_id`,
+      [postId],
+    );
+    if (postResult.rows.length === 0) throw fail(POST_NOT_FOUND, 'Post not found');
+    const commentId = postResult.rows[0].last_comment_id;
+
+    // 2. top level by default, a reply takes depth and thread from its parent
+    let depth = 0;
+    let threadId = commentId;
+    if (parentId !== null) {
+      const parentResult = await client.query(
+        `SELECT depth, thread_id, is_deleted, is_removed
+         FROM comments
+         WHERE post_id = $1 AND comment_id = $2
+         FOR UPDATE`,
+        [postId, parentId],
+      );
+      const parent = parentResult.rows[0];
+      if (!parent) throw fail(PARENT_NOT_FOUND, 'Parent comment not found');
+      if (parent.is_deleted || parent.is_removed) {
+        throw fail(PARENT_DELETED, 'Cannot reply to a deleted or removed comment');
+      }
+      depth = parent.depth + 1;
+      threadId = parent.thread_id;
+    }
+
+    // 3. insert the comment
+    const insertResult = await client.query(
+      `INSERT INTO comments
+         (post_id, comment_id, parent_comment_id, thread_id, depth, author_id, body)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [postId, commentId, parentId, threadId, depth, userId, text],
+    );
+
+    // 4. counters
+    await client.query(
+      `UPDATE posts
+       SET comment_count = comment_count + 1,
+           thread_count = thread_count + $2
+       WHERE post_id = $1`,
+      [postId, parentId === null ? 1 : 0],
+    );
+    if (parentId !== null) {
+      await client.query(
+        `UPDATE comments SET reply_count = reply_count + 1
+         WHERE post_id = $1 AND comment_id = $2`,
+        [postId, parentId],
+      );
+    }
+    const userResult = await client.query(
+      `UPDATE users SET comments = comments + 1
+       WHERE user_id = $1
+       RETURNING username, displayname, pfp`,
+      [userId],
+    );
+
+    // the comment row + its author's info, for toNode
+    return { ...insertResult.rows[0], ...userResult.rows[0] };
+  });
+
+  // 5. only after COMMIT: clear the cached comments of this post
+  await redis.invalidate(`post_comments:${postId}`);
+
+  // 6. same shape as the tree
+  return toNode(row, userId);
+};
+
+const toNode = (row, userId) => ({
+  comment_id: row.comment_id,
+  parent_comment_id: row.parent_comment_id,
+  depth: row.depth,
+  body: row.body,
+  author: row.author_id === null ? null : {
+    user_id: row.author_id,
+    username: row.username,
+    displayname: row.displayname,
+    pfp: row.pfp,
+  },
+  created_at: row.created_at,
+  updated_at: row.updated_at,
+  is_deleted: row.is_deleted,
+  is_removed: row.is_removed,
+  reply_count: row.reply_count,
+  can_edit: userId !== undefined && row.author_id === userId,
+  replies: [],
+});
+
+
+
+
 
 module.exports = {
   getCommentsByPost,
   buildCommentTree,
   maskTree,
   countTree,
+  createComment,
+  POST_NOT_FOUND,
+  PARENT_NOT_FOUND,
+  PARENT_DELETED,
 };
 

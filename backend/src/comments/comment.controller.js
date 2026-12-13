@@ -47,7 +47,27 @@ const create = async (req, res) => {
         if (!Number.isInteger(postid)) {
             return res.status(400).json({ error: "Invalid post ID" });
         }
-        
+
+        const { body, parent_comment_id } = req.body ?? {};                       
+
+        if (typeof body !== 'string') {                                            
+            return res.status(400).json({ error: "Comment body is required" });    
+        }                                                                          
+        const text = body.trim();                                                  
+        if (text.length === 0) {                                                   
+            return res.status(400).json({ error: "Comment body cannot be empty" });
+        }                                                                          
+        if (text.length > 3000) {                                                 
+            return res.status(400).json({ error: "Comment body is too long (max 3000 characters)" }); 
+        }                                                                          
+
+        const parentId = parent_comment_id ?? null;                                
+        if (parentId !== null && !(Number.isInteger(parentId) && parentId > 0)) {  
+            return res.status(400).json({ error: "Invalid parent comment ID" });   
+        }                                                                          
+
+
+
         const post = await postService.getPostById(postid);
         if(!post) {
             return res.status(404).json({ error: "Post not found" });
@@ -56,10 +76,13 @@ const create = async (req, res) => {
             return res.status(404).json({ error: "Post not found" });
         }
 
-        return res.status(501).json({ error: "Not implemented yet" });
-
+        const node = await commentService.createComment(postid, req.session.userId, text, parentId);
+        return res.status(201).json(node);
 
     } catch (err) {
+        if (err.code === commentService.POST_NOT_FOUND) return res.status(404).json({ error: "Post not found" });
+        if (err.code === commentService.PARENT_NOT_FOUND) return res.status(404).json({ error: "Parent comment not found" });
+        if (err.code === commentService.PARENT_DELETED) return res.status(403).json({ error: "Cannot reply to a deleted or removed comment" });
         console.error("Error creating comment:", err);
         return res.status(500).json({ error: "Internal server error" });
     }
