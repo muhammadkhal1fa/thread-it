@@ -71,7 +71,7 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode, onLoggedIn }) {
             </>
           ) : (
             <>
-              <AuthInput label="Email or username" value={identifier} onChange={setIdentifier} />
+              <AuthInput label="Email" type="email" value={identifier} onChange={setIdentifier} />
               <AuthInput label="Password" type="password" value={password} onChange={setPassword} />
             </>
           )}

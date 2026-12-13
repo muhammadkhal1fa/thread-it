@@ -49,6 +49,14 @@ export async function fetchCommunityPosts(communityId, sort) {
   return response.json()
 }
 
+// the logged in user's communities: [{ community_id, name, image }]
+export async function fetchJoinedCommunities() {
+  const response = await fetch('/api/communities/joined')
+  if (response.status === 401) throw notLoggedInError()
+  if (!response.ok) throw new Error('Could not load your communities')
+  return response.json()
+}
+
 export async function joinCommunity(communityId) {
   const response = await fetch(`/api/communities/${communityId}/join`, {
     method: 'POST',

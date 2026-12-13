@@ -115,6 +115,7 @@ export default function App() {
   return (
     <>
       <Navbar
+        currentUser={currentUser}
         onGoHome={() => navigate('home')}
         onOpenSettings={() => navigate('settings')}
         onSearch={openSearch}
