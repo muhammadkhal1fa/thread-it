@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import LoginPanel from "../components/LoginPanel.jsx";
+import LeftNav from "../components/LeftNav.jsx";
 import SortTabs from "../components/SortTabs.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import PostCard from "../components/PostCard.jsx";
+import { joinCommunity, NOT_LOGGED_IN } from "../api/community.js";
 import "./HomePage.css";
 
-export default function HomePage() {
+export default function HomePage({ currentUser, onOpenAuth }) {
   const [posts, setPosts] = useState([]); //either contains posts or doenst
   const [loading, setLoading] = useState(true); //start in waiting state
   const [error, setError] = useState(false); //start with no error
@@ -36,7 +38,7 @@ export default function HomePage() {
     });
 
     if (res.status === 401) {
-      alert("Log in to vote"); // replace with your login popup later
+      onOpenAuth("login");
       return;
     }
     if (!res.ok) return;
@@ -51,10 +53,26 @@ export default function HomePage() {
     );
   };
 
+  const handleJoin = async (communityId) => {
+    try {
+      await joinCommunity(communityId);
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth("login");
+        return;
+      }
+      console.error(err);
+    }
+  };
+
   return (
     <div className="home">
       <div className="home-left">
-        <LoginPanel />
+        {currentUser ? (
+          <LeftNav active="home" />
+        ) : (
+          <LoginPanel onOpenAuth={onOpenAuth} />
+        )}
       </div>
       <main className="home-center">
         <div className="home-feed">
@@ -65,7 +83,7 @@ export default function HomePage() {
           {!loading && !error && posts.length === 0 && <p>No posts yet.</p>}
 
           {posts.map((p) => (
-            <PostCard key={p.post_id} post={p} onVote={handleVote} />
+            <PostCard key={p.post_id} post={p} onVote={handleVote} onJoin={handleJoin} />
           ))}
         </div>
         <Sidebar />

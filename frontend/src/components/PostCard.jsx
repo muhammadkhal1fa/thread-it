@@ -10,7 +10,7 @@ import {
 
 import "./PostCard.css";
 
-export default function PostCard({ post, onVote }) {
+export default function PostCard({ post, onVote, onJoin }) {
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
 
@@ -54,7 +54,13 @@ export default function PostCard({ post, onVote }) {
         </div>
 
         <div className="postCardTopRight">
-          <button type="button" className="joinBtn">
+          <button
+            type="button"
+            className="joinBtn"
+            onClick={() => {
+              if (onJoin) onJoin(post.community.community_id);
+            }}
+          >
             Join
           </button>
           <button type="button" className="options" aria-label="More options">

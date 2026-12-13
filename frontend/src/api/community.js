@@ -1,3 +1,12 @@
+// thrown when the backend answers 401, so pages can open the log in pop up
+export const NOT_LOGGED_IN = 'NOT_LOGGED_IN'
+
+function notLoggedInError() {
+  const error = new Error('You need to log in first')
+  error.code = NOT_LOGGED_IN
+  return error
+}
+
 export async function findCommunityByName(name) {
   const params = new URLSearchParams({
     q: name,
@@ -40,10 +49,19 @@ export async function fetchCommunityPosts(communityId, sort) {
   return response.json()
 }
 
+// the logged in user's communities: [{ community_id, name, image }]
+export async function fetchJoinedCommunities() {
+  const response = await fetch('/api/communities/joined')
+  if (response.status === 401) throw notLoggedInError()
+  if (!response.ok) throw new Error('Could not load your communities')
+  return response.json()
+}
+
 export async function joinCommunity(communityId) {
   const response = await fetch(`/api/communities/${communityId}/join`, {
     method: 'POST',
   })
+  if (response.status === 401) throw notLoggedInError()
   if (!response.ok) throw new Error('Could not join community')
   return response.json()
 }
@@ -52,6 +70,7 @@ export async function leaveCommunity(communityId) {
   const response = await fetch(`/api/communities/${communityId}/leave`, {
     method: 'DELETE',
   })
+  if (response.status === 401) throw notLoggedInError()
   if (!response.ok) throw new Error('Could not leave community')
   return response.json()
 }
@@ -67,6 +86,7 @@ export async function createCommunityPost(communityId, title, body, image) {
       image: image || null,
     }),
   })
+  if (response.status === 401) throw notLoggedInError()
   if (!response.ok) {
     const data = await response.json().catch(() => null)
     throw new Error(data?.error || 'Could not create post')

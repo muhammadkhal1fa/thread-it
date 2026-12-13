@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import SearchBar from './SearchBar.jsx'
 import './Navbar.css'
 
-export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
+export default function Navbar({ currentUser, onGoHome, onOpenSettings, onSearch, onOpenAuth }) {
   // menu here is the more options button (the three beeg dots)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
@@ -44,8 +44,13 @@ export default function Navbar({ onGoHome, onOpenSettings, onSearch }) {
       <SearchBar onSearch={onSearch} />
       
       <nav className="navbar-actions">
-        <button type="button" className="btn btn-grey">Sign Up</button>
-        <button type="button" className="btn btn-primary">Log In</button>
+        {/* only logged out users need these */}
+        {!currentUser && (
+          <>
+            <button type="button" className="btn btn-grey" onClick={() => onOpenAuth('signup')}>Sign Up</button>
+            <button type="button" className="btn btn-primary" onClick={() => onOpenAuth('login')}>Log In</button>
+          </>
+        )}
 
         <div className="navbar-more-wrapper" ref={menuRef}>
           <button

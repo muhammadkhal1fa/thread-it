@@ -1,0 +1,104 @@
+/* same spot as the login panel: sticky under the navbar, full height */
+.left-nav {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 104px);
+  padding: 0 16px 0 0;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.left-nav-links {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.left-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 16px 0 24px;
+  border-radius: 8px;
+  color: var(--text-strong);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.left-nav-link:hover {
+  background: var(--hover);
+}
+
+.left-nav-link.active {
+  background: var(--grey);
+}
+
+.left-nav-icon {
+  display: flex;
+  align-items: center;
+}
+
+.left-nav-section {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.left-nav-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 40px;
+  padding: 0 24px 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.left-nav-section-title:hover {
+  background: var(--hover);
+}
+
+.left-nav-chevron {
+  transition: transform 0.15s;
+}
+
+/* chevron points up while the section is open */
+.left-nav-section-title.open .left-nav-chevron {
+  transform: rotate(180deg);
+}
+
+.left-nav-community-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 700;
+  object-fit: cover;
+}
+
+.left-nav-section-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* margin-top auto pushes the footer to the bottom */
+.left-nav-footer {
+  margin: auto 0 0;
+  padding: 24px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}

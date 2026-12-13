@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import LoginPanel from '../components/LoginPanel.jsx'
+import LeftNav from '../components/LeftNav.jsx'
 import SortTabs from '../components/SortTabs.jsx'
 import CompactPostCard from '../components/CompactPostCard.jsx'
 import CommunityHeader from '../components/CommunityHeader.jsx'
@@ -12,10 +13,11 @@ import {
   findCommunityByName,
   joinCommunity,
   leaveCommunity,
+  NOT_LOGGED_IN,
 } from '../api/community.js'
 import './CommunityPage.css'
 
-export default function CommunityPage({ communityName }) {
+export default function CommunityPage({ communityName, currentUser, onOpenAuth }) {
   const [isJoined, setIsJoined] = useState(false)
   const [sortBy, setSortBy] = useState('Hot')
   const [communityId, setCommunityId] = useState(null)
@@ -132,6 +134,10 @@ export default function CommunityPage({ communityName }) {
       setIsCreateOpen(false)
       setPostError('')
     } catch (error) {
+      if (error.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
       setPostError(error.message)
     }
   }
@@ -148,6 +154,10 @@ export default function CommunityPage({ communityName }) {
       }
       setPostError('')
     } catch (error) {
+      if (error.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
       setPostError(error.message)
     }
   }
@@ -162,7 +172,11 @@ export default function CommunityPage({ communityName }) {
     return (
       <div className="community-page">
         <div className="community-page-left">
-          <LoginPanel />
+          {currentUser ? (
+            <LeftNav />
+          ) : (
+            <LoginPanel onOpenAuth={onOpenAuth} />
+          )}
         </div>
         <main className="community-page-main">
           <div className="community-page-inner">
@@ -176,7 +190,11 @@ export default function CommunityPage({ communityName }) {
   return (
     <div className="community-page">
       <div className="community-page-left">
-        <LoginPanel />
+        {currentUser ? (
+          <LeftNav />
+        ) : (
+          <LoginPanel onOpenAuth={onOpenAuth} />
+        )}
       </div>
 
       <main className="community-page-main">
