@@ -50,4 +50,16 @@ router.post('/login', async (req, res) => {
   res.json({ user });
 });
 
+// POST /auth/logout
+router.post('/logout', (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return res.status(500).json({ error: 'Could not log out' });
+    }
+
+    res.clearCookie('connect.sid', { path: '/' });
+    return res.status(200).json({ message: 'Logged out' });
+  });
+});
+
 module.exports = router;
