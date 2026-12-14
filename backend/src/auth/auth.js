@@ -50,6 +50,19 @@ router.post('/login', async (req, res) => {
   res.json({ user });
 });
 
+// GET /auth/me  -> the logged in user, or 401 if nobody is logged in
+router.get('/me', async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: 'Not logged in' });
+  }
+
+  const { rows } = await db.query(`SELECT ${USER_FIELDS} FROM users WHERE user_id = $1`, [req.session.userId]);
+  if (rows.length === 0) {
+    return res.status(401).json({ error: 'Not logged in' });
+  }
+  res.json({ user: rows[0] });
+});
+
 // POST /auth/logout
 router.post('/logout', (req, res) => {
   req.session.destroy((err) => {

@@ -41,6 +41,8 @@ CREATE TABLE communities (
     weekly_visitors INT NOT NULL DEFAULT 0,
     weekly_contributions INT NOT NULL DEFAULT 0,
     rules TEXT,
+    image TEXT,
+    banner_image TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -138,6 +140,9 @@ CREATE TABLE comment_votes (
         REFERENCES comments(post_id, comment_id) ON DELETE CASCADE
 );
 
+ALTER TABLE post_votes    ADD COLUMN voted_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE comment_votes ADD COLUMN voted_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE TABLE session (
     sid VARCHAR PRIMARY KEY,
     sess JSON NOT NULL,
@@ -160,7 +165,7 @@ CREATE TABLE chats (
 
 CREATE TABLE chat_messages (
     message_id SERIAL PRIMARY KEY,
-    chat_id INT NOT NULL REFERENCES chats(chat_id),
+    chat_id INT NOT NULL REFERENCES chats(chat_id) ON DELETE CASCADE,
     sender_id INT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     body TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

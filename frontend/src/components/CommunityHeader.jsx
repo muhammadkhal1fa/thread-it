@@ -1,0 +1,67 @@
+import './CommunityHeader.css'
+
+export default function CommunityHeader({ community, isJoined, onToggleJoin, onCreatePost }) {
+  return (
+    <header className="community-header">
+      <div className="community-banner">
+        {community.banner ? (
+          <img
+            className="community-banner-img"
+            src={community.banner}
+            alt={`t/${community.name} banner`}
+          />
+        ) : (
+          <div className="community-banner-fallback" />
+        )}
+      </div>
+
+      <div className="community-header-bar">
+        <div className="community-identity">
+          <div className="community-avatar-wrap">
+            {community.pfp ? (
+              <img
+                className="community-avatar-img"
+                src={community.pfp}
+                alt={`t/${community.name} icon`}
+              />
+            ) : (
+              <span className="community-avatar-letter" aria-hidden="true">
+                {community.name[0]}
+              </span>
+            )}
+          </div>
+
+          <h1 className="community-title">t/{community.name}</h1>
+        </div>
+
+        <div className="community-actions">
+          <button
+            type="button"
+            className="btn community-create-btn"
+            onClick={onCreatePost}
+          >
+            <PlusIcon />
+            <span>Create Post</span>
+          </button>
+
+          <button
+            type="button"
+            className={isJoined ? 'btn community-join-btn joined' : 'btn btn-primary community-join-btn'}
+            onClick={onToggleJoin}
+            aria-pressed={isJoined}
+          >
+            {isJoined ? 'Joined' : 'Join'}
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}
+//SVG's les goo
+function PlusIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+      <path d="M10 4v12M4 10h12" />
+    </svg>
+  )
+}

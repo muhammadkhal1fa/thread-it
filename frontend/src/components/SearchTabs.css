@@ -1,0 +1,26 @@
+.search-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 20px 0 16px;
+  border-top: 1px solid var(--border);
+}
+
+.search-tab {
+  height: 48px;
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--black);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.search-tab:hover {
+  background: var(--hover);
+}
+
+.search-tab.active {
+  background: var(--grey);
+}

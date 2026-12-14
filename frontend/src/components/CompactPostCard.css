@@ -1,0 +1,79 @@
+.compact-post {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.compact-post-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.compact-post-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.compact-post-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--white);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.compact-post-place {
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.compact-post-place:hover {
+  color: var(--black);
+  text-decoration: underline;
+}
+
+.compact-post-title {
+  display: block;
+  margin: 10px 0 8px;
+  color: var(--black);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.compact-post-title:hover {
+  text-decoration: underline;
+}
+
+.compact-post-title strong {
+  font-weight: 700;
+}
+
+.compact-post-stats {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.compact-post-thumb {
+  display: block;
+  flex-shrink: 0;
+  width: 144px;
+  height: 108px;
+  border-radius: 12px;
+  object-fit: cover;
+}

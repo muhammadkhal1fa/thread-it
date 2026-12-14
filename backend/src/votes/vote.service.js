@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const withTransaction = require('../config/transaction');
 
 // error codes can be strings apparently (I played around with this a bit too much)
 const POST_NOT_FOUND = 'POST_NOT_FOUND';
@@ -84,20 +85,7 @@ const getCurrentVote = async (client, userId, postId) => {
 
 // wrapper to make any queries to happen in a function be wrapped in a singular transaction
 // this ensures that we mantain concurrency constraints (and it's a lot of fun to actually apply these design patterns)
-const withTransaction = async (fn) => {
-  const client = await pool.connect(); 
-  try {
-    await client.query('BEGIN');
-    const result = await fn(client);
-    await client.query('COMMIT'); // saves everything and releases the lock
-    return result;
-  } catch (err) {
-    await client.query('ROLLBACK'); // if there's an error we rollback
-    throw err;
-  } finally {
-    client.release(); // release the lock
-  } // if this isn't clear go back to the lecture where the dr explains how atomicity is mantained
-};
+// sorry omar i needed to steal your function to make it globally exported (../config/transaction.js) ~Yahia
 
 const castVote = (userId, postId, value) =>
   withTransaction(async (client) => {

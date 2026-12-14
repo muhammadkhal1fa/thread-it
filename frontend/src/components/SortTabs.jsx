@@ -4,17 +4,23 @@ import './SortTabs.css'
 const SORT_OPTIONS = ['Hot', 'New', 'Top']
 
 // Dropdown for choosing how posts are sorted.
-// Once PostList fetches posts, move `selected` up to HomePage so PostList can read it too.
-export default function SortTabs() {
-  const [selected, setSelected] = useState('Hot')
+// Can be controlled via `selected` + `onSelect`, or uncontrolled (defaulting to 'Hot').
+export default function SortTabs({ selected: controlledSelected, onSelect } = {}) {
+  const [internalSelected, setInternalSelected] = useState('Hot')
   const [isOpen, setIsOpen] = useState(false)
+
+  const selected = controlledSelected ?? internalSelected
 
   const toggleMenu = () => {
     setIsOpen(!isOpen)
   }
 
   const selectOption = (option) => {
-    setSelected(option)
+    if (onSelect) {
+      onSelect(option)
+    } else {
+      setInternalSelected(option)
+    }
     setIsOpen(false)
   }
 

@@ -1,24 +1,24 @@
-const path = require('path');
-const http = require('http');
+const path = require("path");
+const http = require("http");
 const { Server } = require("socket.io");
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
-const express = require('express');
-const session = require('express-session');
-const PgSession = require('connect-pg-simple')(session);
-const db = require('./config/db');
-const authRoutes = require('./auth/auth');
-const communityRoutes = require('./communities/community.routes');
-const voteRoutes = require('./votes/vote.routes');
-const userRoutes = require('./user/user.routes');
-const postRoutes = require('./posts/post.routes');
-const chatRoutes = require('./chats/chat.routes');
-const commentRoutes = require('./comments/comment.routes');
-const chatService = require('./chats/chat.service');
-const searchRoutes = require('./search/search.routes');
-
+require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
+const express = require("express");
+const session = require("express-session");
+const PgSession = require("connect-pg-simple")(session);
+const db = require("./config/db");
+const authRoutes = require("./auth/auth");
+const communityRoutes = require("./communities/community.routes");
+const voteRoutes = require("./votes/vote.routes");
+const userRoutes = require("./user/user.routes");
+const postRoutes = require("./posts/post.routes");
+const chatRoutes = require("./chats/chat.routes");
+const commentRoutes = require("./comments/comment.routes");
+const chatService = require("./chats/chat.service");
+const searchRoutes = require("./search/search.routes");
+const reccRoutes = require("./ReccSys/reccsys.routes");
 
 if (!process.env.SESSION_SECRET) {
-  throw new Error('SESSION_SECRET must be set in the project root .env file');
+  throw new Error("SESSION_SECRET must be set in the project root .env file");
 }
 
 const app = express();
@@ -26,41 +26,42 @@ app.use(express.json());
 
 const server = http.createServer(app); //wraps express app into http server
 const io = new Server(server); //socket.io server that wraps the http server
-app.set('io', io); // make the socket.io instance available to other modules
+app.set("io", io); // make the socket.io instance available to other modules
 
-const sessionnn= session({
+const sessionnn = session({
   store: new PgSession({ pool: db }),
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
 });
 
-io.engine.use(sessionnn); 
-app.use(sessionnn); 
+io.engine.use(sessionnn);
+app.use(sessionnn);
 
-io.on('connection', (socket) => { //once per client connection
+io.on("connection", (socket) => {
+  //once per client connection
   const userId = socket.request.session.userId;
-  if (!userId) return socket.disconnect();   // not logged in
+  if (!userId) return socket.disconnect(); // not logged in
 
   // the frontend calls this when the user opens a chat
-  socket.on('join chat', async (chatId) => {
+  socket.on("join chat", async (chatId) => {
     if (await chatService.isParticipant(userId, Number(chatId))) {
       socket.join(`chat_${chatId}`);
     }
   });
 
-  socket.on('leave chat', (chatId) => socket.leave(`chat_${chatId}`));
+  socket.on("leave chat", (chatId) => socket.leave(`chat_${chatId}`));
 });
 
-
-app.use('/auth', authRoutes);
-app.use('/communities', communityRoutes);
-app.use('/posts', voteRoutes);
-app.use('/users', userRoutes);
-app.use('/post', postRoutes);
-app.use('/posts/:postId/comments', commentRoutes);
-app.use('/chats', chatRoutes);
-app.use('/search',searchRoutes);
+app.use("/auth", authRoutes);
+app.use("/communities", communityRoutes);
+app.use("/posts", voteRoutes);
+app.use("/users", userRoutes);
+app.use("/post", postRoutes);
+app.use("/posts/:postId/comments", commentRoutes);
+app.use("/chats", chatRoutes);
+app.use("/search", searchRoutes);
+app.use("/recommendations", reccRoutes);
 
 const port = process.env.PORT || 4000;
 server.listen(port, () => console.log(`server running on port ${port}`));

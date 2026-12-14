@@ -1,0 +1,168 @@
+/* dark see-through layer behind the pop up */
+.auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.auth-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 540px;
+  height: min(710px, calc(100vh - 32px));
+  padding: 64px 80px 24px;
+  border-radius: 24px;
+  background: var(--white);
+  overflow-y: auto;
+}
+
+.auth-close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: var(--grey);
+}
+
+.auth-close:hover {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+/* flex so the submit button can be pushed to the bottom */
+.auth-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.auth-terms {
+  margin: -8px 0 8px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* the grey pill with the label inside */
+.auth-input {
+  position: relative;
+  display: block;
+  cursor: text;
+}
+
+.auth-input input {
+  width: 100%;
+  height: 56px;
+  padding: 20px 20px 4px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: var(--grey);
+  font-size: 14px;
+  outline: none;
+}
+
+.auth-input input:hover {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.auth-input input:focus {
+  border-color: var(--text);
+  background: var(--grey);
+}
+
+.auth-input-label {
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
+  transition: top 0.1s, font-size 0.1s;
+}
+
+/* move the label up when the input is focused or has text */
+.auth-input input:focus + .auth-input-label,
+.auth-input input:not(:placeholder-shown) + .auth-input-label {
+  top: 16px;
+  font-size: 11px;
+}
+
+.auth-required {
+  color: var(--red);
+}
+
+.auth-error {
+  margin: 0;
+  color: var(--red);
+  font-size: 13px;
+}
+
+.auth-switch {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.auth-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font-size: 14px;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+.auth-submit {
+  height: 48px;
+  margin-top: auto;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--orange);
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.auth-submit:hover {
+  background: #e03d00;
+}
+
+/* greyed out until every field is filled */
+.auth-submit:disabled,
+.auth-submit:disabled:hover {
+  background: var(--hover);
+  color: rgba(0, 0, 0, 0.25);
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .auth-modal {
+    padding: 64px 24px 24px;
+  }
+}

@@ -1,5 +1,6 @@
 from psycopg.rows import dict_row
 from embedding import build_text, embed_many
+from db import get_conn
 
 MIN_TOPIC_CONFIDENCE = 0.5   # high conf topics
 
@@ -65,3 +66,8 @@ def embed_and_save(conn, rows):
         )
     conn.commit()
     return len(rows)
+
+# embed specific posts by ID
+def embed_posts(post_ids):
+    with get_conn() as conn:
+        return embed_and_save(conn, fetch_posts(conn, post_ids=post_ids))
