@@ -69,6 +69,25 @@
   font-size: 16px;
 }
 
+.navbar-actions .btn-mod {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  font-size: 14px;
+  text-decoration: none;
+  border-color: #46d160;
+  background: rgba(70, 209, 96, 0.14);
+  color: #14532d;
+}
+
+.navbar-actions .btn-mod:hover,
+.navbar-actions .btn-mod.active {
+  background: #46d160;
+  color: #0f172a;
+}
+
 .navbar-more-wrapper {
   position: relative;
 }

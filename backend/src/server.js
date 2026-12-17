@@ -16,6 +16,10 @@ const commentRoutes = require("./comments/comment.routes");
 const chatService = require("./chats/chat.service");
 const searchRoutes = require("./search/search.routes");
 const reccRoutes = require("./ReccSys/reccsys.routes");
+const createAnalyticsRepository = require("./moderation/analytics/repositories/analytics.repositories");
+const createAnalyticsService = require("./moderation/analytics/services/analytics.service");
+const createAnalyticsController = require("./moderation/analytics/controllers/analytics.controllers");
+const createAnalyticsRoutes = require("./moderation/analytics/routes/analytics.route");
 
 if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET must be set in the project root .env file");
@@ -62,6 +66,26 @@ app.use("/posts/:postId/comments", commentRoutes);
 app.use("/chats", chatRoutes);
 app.use("/search", searchRoutes);
 app.use("/recommendations", reccRoutes);
+
+// Initialize moderation analytics module
+const analyticsRepository = createAnalyticsRepository();
+const analyticsService = createAnalyticsService(analyticsRepository);
+const analyticsController = createAnalyticsController(analyticsService);
+const analyticsRoutes = createAnalyticsRoutes(analyticsController);
+app.use("/moderation/analytics", analyticsRoutes);
+
+app.use((err, req, res, next) => {
+  const message = err?.message || "Internal server error";
+  const isValidationError =
+    /Invalid community ID|Invalid date range|Start date cannot be after end date|Trending topics limit|Invalid user ID/i.test(
+      message
+    );
+  const status = err?.status || (isValidationError ? 400 : 500);
+  if (status >= 500) {
+    console.error(err);
+  }
+  res.status(status).json({ error: message });
+});
 
 const port = process.env.PORT || 4000;
 server.listen(port, () => console.log(`server running on port ${port}`));

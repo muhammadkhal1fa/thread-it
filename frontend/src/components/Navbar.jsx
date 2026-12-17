@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import SearchBar from './SearchBar.jsx'
 import './Navbar.css'
 
-export default function Navbar({ currentUser, onGoHome, onOpenSettings, onSearch, onOpenAuth }) {
+export default function Navbar({
+  currentUser,
+  onGoHome,
+  onOpenSettings,
+  onSearch,
+  onOpenAuth,
+  isModAnalyticsActive = false,
+  onOpenModAnalytics,
+}) {
   // menu here is the more options button (the three beeg dots)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
@@ -44,6 +52,21 @@ export default function Navbar({ currentUser, onGoHome, onOpenSettings, onSearch
       <SearchBar onSearch={onSearch} />
       
       <nav className="navbar-actions">
+        <a
+          href="/mod/analytics"
+          className={isModAnalyticsActive ? 'btn btn-mod active' : 'btn btn-mod'}
+          onClick={(e) => {
+            if (onOpenModAnalytics) {
+              e.preventDefault()
+              onOpenModAnalytics()
+            }
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
+          </svg>
+          <span>Mod Insights</span>
+        </a>
         {/* only logged out users need these */}
         {!currentUser && (
           <>
