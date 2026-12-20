@@ -6,6 +6,7 @@ import SearchPage from './pages/SearchPage.jsx'
 import CommunityPage from './pages/CommunityPage.jsx'
 import AuthPopUp from './components/AuthPopUp.jsx'
 import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
+import CreatePostPage from './pages/CreatePostPage.jsx'
 import { logout } from './api/auth.js'
 
 function getCommunityNameFromPath(pathname) {
@@ -19,6 +20,7 @@ function getCommunityNameFromPath(pathname) {
 function getPageFromPath(pathname) {
   if (pathname === '/settings') return 'settings'
   if (pathname === '/search') return 'search'
+  if (pathname === '/submit') return 'create-post'
   if (pathname.startsWith('/mod/analytics')) return 'mod-analytics'
   if (getCommunityNameFromPath(pathname)) return 'community'
   return 'home'
@@ -90,12 +92,10 @@ export default function App() {
   }, [])
 
   const navigate = (nextPage) => {
-    const targetPath =
-      nextPage === 'settings'
-        ? '/settings'
-        : nextPage === 'mod-analytics'
-          ? '/mod/analytics'
-          : '/'
+    let targetPath = '/'
+    if (nextPage === 'settings') targetPath = '/settings'
+    if (nextPage === 'mod-analytics') targetPath = '/mod/analytics'
+    if (nextPage === 'create-post') targetPath = '/submit'
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath)
     }
@@ -128,6 +128,8 @@ export default function App() {
     content = <SearchPage key={searchQuery} query={searchQuery} />
   } else if (page === 'community') {
     content = <CommunityPage key={communityName} communityName={communityName} currentUser={currentUser} onOpenAuth={setAuthMode} />
+  } else if (page === 'create-post') {
+    content = <CreatePostPage currentUser={currentUser} />
   } else if (page === 'mod-analytics') {
     content = <ModAnalyticsPage onBackHome={() => navigate('home')} />
   }
@@ -138,6 +140,7 @@ export default function App() {
         currentUser={currentUser}
         onGoHome={() => navigate('home')}
         onOpenSettings={() => navigate('settings')}
+        onOpenCreatePost={() => navigate('create-post')}
         onSearch={openSearch}
         onOpenAuth={setAuthMode}
         onLogOut={handleLogOut}
