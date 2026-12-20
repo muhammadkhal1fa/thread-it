@@ -25,11 +25,11 @@ export default function LeftNav({ active }) {
       <nav className="left-nav-links">
         <NavLink href="/" icon={<HomeIcon />} label="Home" isActive={active === 'home'} />
         <NavLink href="#" icon={<PopularIcon />} label="Popular" isActive={active === 'popular'} />
-        <NavLink href="#" icon={<PlusIcon />} label="Start a community" isActive={false} />
+        <NavLink href="/communities/new" icon={<PlusIcon />} label="Start a community" isActive={false} />
       </nav>
 
       <NavSection title="Communities">
-        <NavLink href="#" icon={<PlusIcon />} label="Start a community" isActive={false} />
+        <NavLink href="/communities/new" icon={<PlusIcon />} label="Start a community" isActive={false} />
         {communities.map((community) => (
           <NavLink
             key={community.community_id}
