@@ -220,8 +220,53 @@ const toNode = (row, userId) => ({
 
 
 
+// all comments one user wrote, newest first, for their profile page ($2 = the viewer, null if logged out)
+// skips deleted and removed comments, removed posts, and private communities the viewer isn't in
+const getCommentsByAuthor = async (authorId, viewerId, limit, offset) => {
+  const result = await pool.query(
+    `SELECT c.post_id, c.comment_id, c.parent_comment_id, c.body,
+            c.created_at, c.updated_at,
+            p.title AS post_title,
+            cm.community_id, cm.name AS community_name,
+            parent_author.username AS parent_username
+     FROM comments c
+     JOIN posts p ON p.post_id = c.post_id
+     JOIN communities cm ON cm.community_id = p.community_id
+     LEFT JOIN comments parent
+       ON parent.post_id = c.post_id AND parent.comment_id = c.parent_comment_id
+     LEFT JOIN users parent_author ON parent_author.user_id = parent.author_id
+     WHERE c.author_id = $1
+       AND c.is_deleted = FALSE AND c.is_removed = FALSE
+       AND p.is_removed = FALSE
+       AND (cm.visibility = 'public'
+            OR EXISTS (SELECT 1 FROM community_members m
+                       WHERE m.community_id = cm.community_id AND m.user_id = $2))
+     ORDER BY c.created_at DESC, c.post_id DESC, c.comment_id DESC
+     LIMIT $3 OFFSET $4`,
+    [authorId, viewerId ?? null, limit, offset],
+  );
+
+  return result.rows.map((row) => ({
+    post_id: row.post_id,
+    comment_id: row.comment_id,
+    body: row.body,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    replied_to: row.parent_username, // null for a top level comment
+    post: {
+      post_id: row.post_id,
+      title: row.post_title,
+    },
+    community: {
+      community_id: row.community_id,
+      name: row.community_name,
+    },
+  }));
+};
+
 module.exports = {
   getCommentsByPost,
+  getCommentsByAuthor,
   addUserVotes,
   buildCommentTree,
   maskTree,

@@ -121,6 +121,29 @@
   background: var(--grey);
 }
 
+.navbar-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.navbar-avatar:hover,
+.navbar-avatar.open {
+  background: var(--grey);
+}
+
+.navbar-avatar img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .navbar-more-menu {
   position: absolute;
   top: calc(100% + 8px);
@@ -158,6 +181,23 @@
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.navbar-more-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.navbar-more-item-title {
+  display: block;
+}
+
+.navbar-more-item-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .navbar-more-item-content svg {
