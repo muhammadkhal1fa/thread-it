@@ -23,5 +23,6 @@ router.get('/:id/requests', requireAuth, communityController.listJoinRequests);
 router.post('/:id/requests/:userId/approve', requireAuth, communityController.approveJoinRequest);
 router.delete('/:id/requests/:userId', requireAuth, communityController.rejectJoinRequest); //for mmod
 router.delete('/:id/request', requireAuth, communityController.cancelJoinRequest); //for user
+router.get('/joined', requireAuth, communityController.listJoinedCommunities);
 
 module.exports = router;

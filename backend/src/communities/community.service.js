@@ -285,6 +285,16 @@ const deleteJoinRequest = async (userId, communityId) => {
   return result.rowCount > 0;
 };
 
+const listJoinedCommunities = async (userId) => {
+  const result = await pool.query(
+    `SELECT c.community_id, c.name, c.description, c.category, c.visibility, c.rules, c.creator_id, c.created_at, c.updated_at
+     FROM community_members m JOIN communities c ON c.community_id = m.community_id
+     WHERE m.user_id = $1`,
+    [userId]
+  );
+  return result.rows;
+};
+
 module.exports = {
   createCommunity,
   requestToJoin,

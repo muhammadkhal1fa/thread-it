@@ -513,6 +513,15 @@ const cancelJoinRequest = async (req, res) => {
   }
 };
 
+const listJoinedCommunities = async (req, res) => {
+  try {
+    const communities = await communityService.listJoinedCommunities(req.session.userId);
+    return res.status(200).json({ communities });
+  } catch (err) {
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 module.exports = {
   create,
   getById,
@@ -531,4 +540,5 @@ module.exports = {
   approveJoinRequest,
   rejectJoinRequest,
   cancelJoinRequest,
+  listJoinedCommunities
 };
