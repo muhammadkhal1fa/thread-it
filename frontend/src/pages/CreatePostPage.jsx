@@ -1,23 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
 import LeftNav from '../components/LeftNav.jsx'
+import { fetchJoinedCommunities, NOT_LOGGED_IN } from '../api/community.js'
+import { createPost, TAG_VALUES } from '../api/post.js'
 import './CreatePostPage.css'
 
 const TITLE_MAX_LENGTH = 300
 
-// placeholders until the page is linked to the backend
-const PLACEHOLDER_COMMUNITIES = ['Expedition33', 'webdev', 'gaming', 'cairo']
-
-export default function CreatePostPage({ currentUser }) {
-  const [community, setCommunity] = useState('')
+export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
+  // the communities the user is a member of
+  const [communities, setCommunities] = useState([])
+  const [community, setCommunity] = useState(null)
   const [isCommunityMenuOpen, setIsCommunityMenuOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  // names of the chosen tags
+  const [chosenTags, setChosenTags] = useState([])
+  const [isTagListOpen, setIsTagListOpen] = useState(false)
+  const [image, setImage] = useState('')
+  const [isImageInputOpen, setIsImageInputOpen] = useState(false)
+  const [video, setVideo] = useState('')
+  const [isVideoInputOpen, setIsVideoInputOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState('')
   const communityMenuRef = useRef(null)
+
+  // load the communities the user joined (again whenever a different user logs in)
+  useEffect(() => {
+    if (!currentUser) return
+
+    const loadCommunities = async () => {
+      try {
+        setCommunities(await fetchJoinedCommunities())
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    loadCommunities()
+  }, [currentUser])
 
   // while the community menu is open, close it when the user clicks anywhere outside it
   useEffect(() => {
     if (!isCommunityMenuOpen) return
 
+    // if the click happened outside the drop down list then we close it. 
     const handleClickOutside = (event) => {
       if (communityMenuRef.current && !communityMenuRef.current.contains(event.target)) {
         setIsCommunityMenuOpen(false)
@@ -30,15 +55,81 @@ export default function CreatePostPage({ currentUser }) {
     }
   }, [isCommunityMenuOpen])
 
+  const toggleTag = (name) => {
+    if (chosenTags.includes(name)) {
+      setChosenTags(chosenTags.filter((chosen) => chosen !== name))
+    } else {
+      setChosenTags([...chosenTags, name])
+    }
+  }
+
+  const handleSubmit = async () => {
+    if (!currentUser) {
+      onOpenAuth('login')
+      return
+    }
+
+    let tag = 0
+    for (const name of chosenTags) { // this is because we did the tags as a bitmask 
+      tag = tag + TAG_VALUES[name]
+    }
+
+    setIsSubmitting(true)
+    setError('')
+    try {
+      await createPost({
+        communityId: community.community_id,
+        title: title.trim(),
+        body: body.trim(),
+        tag,
+        image: image.trim(),
+        video: video.trim(),
+      })
+      onPosted(community.name)
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setError(err.message)
+      }
+      setIsSubmitting(false)
+    }
+  }
+
   // you can't post without a community and a title
   let canPost = false
-  if (community !== '' && title.trim() !== '') {
+  if (community !== null && title.trim() !== '' && !isSubmitting) {
     canPost = true
   }
 
   let communityLabel = 'Select Community'
-  if (community !== '') {
-    communityLabel = 't/' + community
+  if (community !== null) {
+    communityLabel = 't/' + community.name
+  }
+
+  let communityMenuContent = null
+  if (communities.length === 0) { // user isn't in a community yet
+    communityMenuContent = <p className="create-post-community-empty">Join a community to post in it</p>
+  } else {
+    communityMenuContent = communities.map((item) => {
+      let className = 'create-post-community-item'
+      if (community !== null && item.community_id === community.community_id) {
+        className = 'create-post-community-item selected'
+      }
+      return (
+        <button
+          key={item.community_id}
+          type="button"
+          className={className}
+          onClick={() => {
+            setCommunity(item)
+            setIsCommunityMenuOpen(false)
+          }}
+        >
+          t/{item.name}
+        </button>
+      )
+    })
   }
 
   return (
@@ -61,19 +152,7 @@ export default function CreatePostPage({ currentUser }) {
 
             {isCommunityMenuOpen && (
               <div className="create-post-community-menu">
-                {PLACEHOLDER_COMMUNITIES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={name === community ? 'create-post-community-item selected' : 'create-post-community-item'}
-                    onClick={() => {
-                      setCommunity(name)
-                      setIsCommunityMenuOpen(false)
-                    }}
-                  >
-                    t/{name}
-                  </button>
-                ))}
+                {communityMenuContent}
               </div>
             )}
           </div>
@@ -94,23 +173,80 @@ export default function CreatePostPage({ currentUser }) {
           {title.length}/{TITLE_MAX_LENGTH}
         </div>
 
-        <button type="button" className="create-post-tags">
-          <TagIcon />
-          <span>Add tags</span>
-        </button>
+        <div className="create-post-tag-row">
+          <button
+            type="button"
+            className="create-post-tags"
+            onClick={() => setIsTagListOpen((prev) => !prev)}
+          >
+            <TagIcon />
+            <span>Add tags</span>
+          </button>
+
+          {Object.keys(TAG_VALUES).map((name) => {
+            const isChosen = chosenTags.includes(name) // check if the current tag is already selected
+            if (!isTagListOpen && !isChosen) return null
+            return (
+              <button
+                key={name}
+                type="button"
+                className={isChosen ? 'create-post-tag chosen' : 'create-post-tag'}
+                onClick={() => toggleTag(name)}
+              >
+                {name}
+              </button>
+            )
+          })}
+        </div>
 
         <div className="create-post-media">
-          <span className="create-post-media-label">Media and links (optional)</span>
+          <span className="create-post-media-label">Media (optional)</span>
+          {/* disabled until uploads are supported by the backend */}
           <div className="create-post-media-buttons">
-            <button type="button" className="create-post-media-button">
+            <button
+              type="button"
+              className="create-post-media-button"
+              disabled
+              title="Uploads are coming soon"
+              onClick={() => setIsImageInputOpen((prev) => !prev)}
+            >
               <UploadIcon />
-              <span>Add images or video</span>
+              <span>Add image</span>
             </button>
-            <button type="button" className="create-post-media-button">
+            <button
+              type="button"
+              className="create-post-media-button"
+              disabled
+              title="Uploads are coming soon"
+              onClick={() => setIsVideoInputOpen((prev) => !prev)}
+            >
               <LinkIcon />
-              <span>Add link</span>
+              <span>Add video</span>
             </button>
           </div>
+
+          {isImageInputOpen && (
+            <input
+              type="url"
+              className="create-post-media-input"
+              placeholder="Image URL"
+              value={image}
+              onChange={(e) => setImage(e.target.value)}
+            />
+          )}
+          {isImageInputOpen && image.trim() !== '' && (
+            <img className="create-post-media-preview" src={image.trim()} alt="" />
+          )}
+
+          {isVideoInputOpen && (
+            <input
+              type="url"
+              className="create-post-media-input"
+              placeholder="Video URL"
+              value={video}
+              onChange={(e) => setVideo(e.target.value)}
+            />
+          )}
         </div>
 
         <div className="create-post-editor">
@@ -122,8 +258,17 @@ export default function CreatePostPage({ currentUser }) {
           />
         </div>
 
+        {error && <p className="create-post-error">{error}</p>}
+
         <div className="create-post-actions">
-          <button type="button" className="btn btn-primary" disabled={!canPost}>Post</button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!canPost}
+            onClick={handleSubmit}
+          >
+            {isSubmitting ? 'Posting…' : 'Post'}
+          </button>
         </div>
       </main>
     </div>

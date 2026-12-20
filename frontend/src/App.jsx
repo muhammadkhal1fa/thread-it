@@ -111,6 +111,14 @@ export default function App() {
     setPage('search')
   }
 
+  // go to a community's page, e.g. after posting in it
+  const openCommunity = (name) => {
+    window.history.pushState({}, '', '/t/' + encodeURIComponent(name))
+    setCommunityName(name)
+    setPage('community')
+    window.scrollTo(0, 0)
+  }
+
   // end the session on the backend, then forget the user here too
   const handleLogOut = async () => {
     try {
@@ -129,7 +137,7 @@ export default function App() {
   } else if (page === 'community') {
     content = <CommunityPage key={communityName} communityName={communityName} currentUser={currentUser} onOpenAuth={setAuthMode} />
   } else if (page === 'create-post') {
-    content = <CreatePostPage currentUser={currentUser} />
+    content = <CreatePostPage currentUser={currentUser} onOpenAuth={setAuthMode} onPosted={openCommunity} />
   } else if (page === 'mod-analytics') {
     content = <ModAnalyticsPage onBackHome={() => navigate('home')} />
   }
