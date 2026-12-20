@@ -17,7 +17,7 @@ const findOrCreateChat = async (userId, otherUserId) => {
 
 const listChats = async (userId) => {
   const result = await pool.query(
-    `SELECT c.chat_id, u.user_id AS other_user_id, u.username, u.displayname
+    `SELECT c.chat_id, u.user_id AS other_user_id, u.username, u.displayname, u.pfp
      FROM chats c
      JOIN users u ON u.user_id IN (c.user_a, c.user_b) AND u.user_id <> $1
      WHERE $1 IN (c.user_a, c.user_b)

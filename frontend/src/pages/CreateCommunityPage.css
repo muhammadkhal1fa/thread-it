@@ -1,6 +1,4 @@
-/* every class here starts with create-community- because all CSS files apply to the whole app */
 
-/* left: the nav (fixed width). right: the form, centred in the remaining space */
 .create-community-layout {
   display: grid;
   grid-template-columns: 336px minmax(0, 1fr);

@@ -44,7 +44,7 @@ export default function CreateCommunityPage({ currentUser, onOpenAuth }) {
     try {
       const community = await createCommunity({
         name: name.trim(),
-        description: description.trim() || null, // empty becomes null, meaning "none"
+        description: description.trim() || null, // empty becomes null
         category: category.trim() || null,
         visibility,
       })
@@ -54,13 +54,13 @@ export default function CreateCommunityPage({ currentUser, onOpenAuth }) {
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
-        setError(err.message) // e.g. "A community with this name already exists"
+        setError(err.message) 
       }
       setIsSubmitting(false) // only on failure, since on success we leave the page
     }
   }
 
-  // you can't create a community without a name, or twice by double clicking
+
   const canCreate = name.trim() !== '' && !isSubmitting
 
   return (
@@ -98,7 +98,7 @@ export default function CreateCommunityPage({ currentUser, onOpenAuth }) {
                 maxLength={NAME_MAX_LENGTH}
                 onChange={(e) => {
                   setName(e.target.value)
-                  setError('') // the old message was about the old name
+                  setError('') 
                 }}
                 autoFocus
               />
