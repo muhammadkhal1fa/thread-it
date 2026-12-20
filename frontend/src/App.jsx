@@ -102,6 +102,7 @@ export default function App() {
         />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/mod/analytics/*" element={<ModAnalyticsPage onBackHome={() => navigate('/')} />} />
+        <Route path="/communities/new" element={<CreateCommunityPage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
 
