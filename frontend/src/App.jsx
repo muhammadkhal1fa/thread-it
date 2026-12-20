@@ -8,6 +8,7 @@ import CommunityPage from './pages/CommunityPage.jsx'
 import AuthPopUp from './components/AuthPopUp.jsx'
 import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
 import CreatePostPage from './pages/CreatePostPage.jsx'
+import CreateCommunityPage from './pages/CreateCommunityPage.jsx'
 import { logout } from './api/auth.js'
 
 
