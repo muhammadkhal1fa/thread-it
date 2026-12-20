@@ -30,3 +30,19 @@ export function login(email, password) {
 export function register(email, username, password) {
   return postAuth('/api/auth/register', { email, username, password })
 }
+
+// ends the session on the backend. throws an Error when it fails.
+export async function logout() {
+  const response = await fetch('/api/auth/logout', { method: 'POST' })
+
+  if (!response.ok) {
+    let message = 'Could not log out, try again'
+    try {
+      const data = await response.json()
+      if (data && data.error) message = data.error
+    } catch {
+      // keep the default message
+    }
+    throw new Error(message)
+  }
+}

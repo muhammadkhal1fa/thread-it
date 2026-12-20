@@ -8,6 +8,7 @@ export default function Navbar({
   onOpenSettings,
   onSearch,
   onOpenAuth,
+  onLogOut,
   isModAnalyticsActive = false,
   onOpenModAnalytics,
 }) {
@@ -124,7 +125,10 @@ export default function Navbar({
                 type="button"
                 className="navbar-more-item"
                 role="menuitem"
-                onClick={() => setIsMenuOpen(false)}
+                onClick={() => {
+                  setIsMenuOpen(false)
+                  if (onLogOut) onLogOut()
+                }}
               >
                 <span className="navbar-more-item-content">
                   <LogOutIcon />

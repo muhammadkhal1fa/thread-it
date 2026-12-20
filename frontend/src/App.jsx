@@ -6,6 +6,7 @@ import SearchPage from './pages/SearchPage.jsx'
 import CommunityPage from './pages/CommunityPage.jsx'
 import AuthPopUp from './components/AuthPopUp.jsx'
 import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
+import { logout } from './api/auth.js'
 
 function getCommunityNameFromPath(pathname) {
   const match = pathname.match(/^\/t\/([^/]+)\/?$/) 
@@ -110,6 +111,16 @@ export default function App() {
     setPage('search')
   }
 
+  // end the session on the backend, then forget the user here too
+  const handleLogOut = async () => {
+    try {
+      await logout()
+      setCurrentUser(null)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   let content = <HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />
   if (page === 'settings') {
     content = <SettingsPage />
@@ -129,6 +140,7 @@ export default function App() {
         onOpenSettings={() => navigate('settings')}
         onSearch={openSearch}
         onOpenAuth={setAuthMode}
+        onLogOut={handleLogOut}
         isModAnalyticsActive={page === 'mod-analytics'}
         onOpenModAnalytics={() => navigate('mod-analytics')}
       />
