@@ -1,0 +1,204 @@
+/* every class here starts with create-community- because all CSS files apply to the whole app */
+
+/* left: the nav (fixed width). right: the form, centred in the remaining space */
+.create-community-layout {
+  display: grid;
+  grid-template-columns: 336px minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 18px 48px;
+}
+
+.create-community {
+  justify-self: center;
+  width: 100%;
+  max-width: 732px;
+}
+
+.create-community-heading {
+  margin: 0 0 4px;
+  color: var(--text-strong);
+  font-size: 24px;
+}
+
+.create-community-intro {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* shown to logged out users */
+.create-community-notice {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--grey);
+  font-size: 14px;
+}
+
+.create-community-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* one rounded box per field, with its label inside */
+.create-community-field {
+  display: block;
+  margin-top: 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  cursor: text;
+}
+
+.create-community-field:first-child {
+  margin-top: 0;
+}
+
+.create-community-field:focus-within {
+  border-color: var(--black);
+}
+
+.create-community-label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.create-community-required {
+  color: var(--red);
+}
+
+.create-community-field input,
+.create-community-description {
+  display: block;
+  width: 100%;
+  padding: 2px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text-strong);
+}
+
+.create-community-field input::placeholder,
+.create-community-description::placeholder {
+  color: var(--muted);
+}
+
+/* "t/" in front of the name, so people see what the URL will look like */
+.create-community-name {
+  display: flex;
+  align-items: baseline;
+}
+
+.create-community-prefix {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.create-community-description {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.create-community-count {
+  margin: 4px 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+/* public / private */
+.create-community-visibility {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.create-community-legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--text-strong);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.create-community-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.create-community-option:hover {
+  background: var(--hover);
+}
+
+.create-community-option.chosen {
+  border-color: var(--black);
+}
+
+.create-community-option input {
+  margin: 3px 0 0;
+  accent-color: var(--black);
+}
+
+.create-community-option-label {
+  display: block;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.create-community-option-description {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* message from the backend when creating fails */
+.create-community-error {
+  margin: 12px 0 0;
+  color: var(--red);
+  font-size: 13px;
+}
+
+.create-community-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.create-community-actions .btn {
+  height: 40px;
+}
+
+.create-community-actions .btn:disabled {
+  border-color: transparent;
+  background: var(--grey);
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1000px) {
+  .create-community-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .create-community-left {
+    display: none;
+  }
+}

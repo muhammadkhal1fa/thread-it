@@ -8,6 +8,7 @@ import CommunityPage from './pages/CommunityPage.jsx'
 import AuthPopUp from './components/AuthPopUp.jsx'
 import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
 import CreatePostPage from './pages/CreatePostPage.jsx'
+import CreateCommunityPage from './pages/CreateCommunityPage.jsx'
 import { logout } from './api/auth.js'
 
 
@@ -102,6 +103,7 @@ export default function App() {
         />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/mod/analytics/*" element={<ModAnalyticsPage onBackHome={() => navigate('/')} />} />
+        <Route path="/communities/new" element={<CreateCommunityPage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
 
