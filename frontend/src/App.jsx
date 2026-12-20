@@ -31,7 +31,7 @@ function CommunityRoute({ currentUser, onOpenAuth }) {
 // shown when the URL matches none of the routes
 function NotFoundPage() {
   return (
-    <main className="not-found">
+    <main>
       <h1>Page not found</h1>
       <p>This page doesn't exist goodnight</p>
       <Link to="/">Go home</Link>
@@ -41,7 +41,7 @@ function NotFoundPage() {
 
 export default function App() {
   const navigate = useNavigate() // changes the page from code
-  const { pathname } = useLocation() // the current path
+  const { key } = useLocation() // different for every navigation, even to the same page
   const navigationType = useNavigationType() // 'PUSH' or 'REPLACE' for a new page, 'POP' for back / forward
 
   // which auth pop up is open: '' (none), 'login' or 'signup'
@@ -66,7 +66,7 @@ export default function App() {
   // start new pages at the top, but let back / forward keep their scroll position
   useEffect(() => {
     if (navigationType !== 'POP') window.scrollTo(0, 0)
-  }, [pathname, navigationType])
+  }, [key, navigationType])
 
   // end the session on the backend, then forget the user here too
   const handleLogOut = async () => {
@@ -80,14 +80,12 @@ export default function App() {
 
   return (
     <>
-      {}
       <Navbar
         currentUser={currentUser}
         onOpenAuth={setAuthMode}
         onLogOut={handleLogOut}
       />
 
-      {}
       <Routes>
         <Route path="/" element={<HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="/search" element={<SearchRoute />} />
@@ -103,9 +101,7 @@ export default function App() {
           }
         />
         <Route path="/settings" element={<SettingsPage />} />
-        {}
         <Route path="/mod/analytics/*" element={<ModAnalyticsPage onBackHome={() => navigate('/')} />} />
-        {}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
 

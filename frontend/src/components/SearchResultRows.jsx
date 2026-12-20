@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { countLabel, getUserIcon } from '../utils/format.js'
 import './SearchResultRows.css'
 
@@ -12,7 +13,7 @@ export function CommunityRow({ community }) {
   }
 
   return (
-    <a className="result-row" href={'/t/' + community.name}>
+    <Link className="result-row" to={'/t/' + encodeURIComponent(community.name)}>
       <span className="result-row-letter">{community.name[0]}</span>
       <span className="result-row-text">
         <span className="result-row-title">t/{community.name}</span>
@@ -21,19 +22,19 @@ export function CommunityRow({ community }) {
         )}
         <span className="result-row-stats">{stats}</span>
       </span>
-    </a>
+    </Link>
   )
 }
 
 // same thing but for users
 export function UserRow({ user }) {
   return (
-    <a className="result-row" href={'/u/' + user.username}>
+    <Link className="result-row" to={'/u/' + encodeURIComponent(user.username)}>
       <img className="result-row-avatar" src={getUserIcon(user.pfp)} alt="" />
       <span className="result-row-text">
         <span className="result-row-title">u/{user.username}</span>
         <span className="result-row-stats">{countLabel(user.karma, 'karma', 'karma')}</span>
       </span>
-    </a>
+    </Link>
   )
 }
