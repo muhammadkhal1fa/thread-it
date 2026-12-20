@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { getUserIcon } from '../utils/format.js'
 import './SearchBar.css'
 
@@ -15,7 +16,7 @@ function toItems(data) {
   for (const community of data.communities) {
     items.push({
       key: 'c' + community.community_id,
-      href: '/t/' + community.name,
+      href: '/t/' + encodeURIComponent(community.name),
       icon: '/logo.png',
       title: 't/' + community.name,
       subtitle: community.member_count + (community.member_count === 1 ? ' member' : ' members'),
@@ -25,7 +26,7 @@ function toItems(data) {
   for (const user of data.users) {
     items.push({
       key: 'u' + user.user_id,
-      href: '/u/' + user.username,
+      href: '/u/' + encodeURIComponent(user.username),
       icon: getUserIcon(user.pfp),
       title: 'u/' + user.username,
       subtitle: user.karma + ' karma',
@@ -35,8 +36,8 @@ function toItems(data) {
   return items
 }
 
-// onSearch(query) is called when enter is pressed with no suggestion highlighted (opens the results page)
-export default function SearchBar({ onSearch }) {
+export default function SearchBar() {
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [items, setItems] = useState([])
   const [isOpen, setIsOpen] = useState(false)
@@ -127,19 +128,29 @@ export default function SearchBar({ onSearch }) {
     }
   }
 
+  // empty the search bar after a suggestion is opened
+  const clearSearch = () => {
+    setQuery('')
+    setItems([])
+    setActiveIndex(-1)
+    setIsLoading(false)
+    setIsOpen(false)
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault()
 
     // enter on a highlighted suggestion opens it, otherwise enter opens the search results page
     if (isOpen && activeIndex >= 0 && activeIndex < items.length) {
-      window.location.href = items[activeIndex].href
+      navigate(items[activeIndex].href)
+      clearSearch()
       return
     }
 
     const trimmed = query.trim()
-    if (trimmed.length > 0 && onSearch) {
+    if (trimmed.length > 0) {
       setIsOpen(false)
-      onSearch(trimmed)
+      navigate('/search?q=' + encodeURIComponent(trimmed))
     }
   }
 
@@ -198,9 +209,10 @@ export default function SearchBar({ onSearch }) {
                 {index === communityCount && (
                   <p className="search-suggest-heading">People</p>
                 )}
-                <a
+                <Link
                   className={className}
-                  href={item.href}
+                  to={item.href}
+                  onClick={clearSearch}
                   onMouseEnter={() => setActiveIndex(index)}
                 >
                   <img className="search-suggest-icon" src={item.icon} alt="" />
@@ -208,7 +220,7 @@ export default function SearchBar({ onSearch }) {
                     <span className="search-suggest-title">{item.title}</span>
                     <span className="search-suggest-subtitle">{item.subtitle}</span>
                   </span>
-                </a>
+                </Link>
               </div>
             )
           })}

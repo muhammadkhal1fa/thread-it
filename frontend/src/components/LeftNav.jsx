@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { fetchJoinedCommunities } from '../api/community.js'
 import './LeftNav.css'
 
@@ -54,12 +55,17 @@ export default function LeftNav({ active }) {
 }
 
 function NavLink({ href, icon, label, isActive }) {
-  return (
-    <a className={isActive ? 'left-nav-link active' : 'left-nav-link'} href={href}>
+  const className = isActive ? 'left-nav-link active' : 'left-nav-link'
+  const content = (
+    <>
       {icon && <span className="left-nav-icon">{icon}</span>}
       <span>{label}</span>
-    </a>
+    </>
   )
+
+  // '#' marks links whose page doesn't exist yet
+  if (href === '#') return <a className={className} href="#">{content}</a>
+  return <Link className={className} to={href}>{content}</Link>
 }
 
 // a title with a chevron, click it to show / hide what's inside

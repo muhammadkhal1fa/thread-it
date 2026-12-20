@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { countLabel, timeAgo } from '../utils/format.js'
 import './CompactPostCard.css'
 
@@ -5,19 +6,19 @@ import './CompactPostCard.css'
 export default function CompactPostCard({ post, highlight }) {
   // posts without a community were posted on the author's profile
   let placeName = 'u/' + post.author
-  let placeHref = '/u/' + post.author
+  let placeHref = '/u/' + encodeURIComponent(post.author)
   if (post.community) {
     placeName = 't/' + post.community
-    placeHref = '/t/' + post.community
+    placeHref = '/t/' + encodeURIComponent(post.community)
   }
 
   // thumbnail only appears on posts that have images (duh)
   let thumbnail = null
   if (post.image) {
     thumbnail = (
-      <a href={'/post/' + post.post_id}>
+      <Link to={'/post/' + post.post_id}>
         <img className="compact-post-thumb" src={post.image} alt="" />
-      </a>
+      </Link>
     )
   }
 
@@ -26,14 +27,14 @@ export default function CompactPostCard({ post, highlight }) {
       <div className="compact-post-main">
         <div className="compact-post-meta">
           <span className="compact-post-icon">{placeName[2]}</span>
-          <a className="compact-post-place" href={placeHref}>{placeName}</a>
+          <Link className="compact-post-place" to={placeHref}>{placeName}</Link>
           <span>·</span>
           <span>{timeAgo(post.date_of_publish)}</span>
         </div>
 
-        <a className="compact-post-title" href={'/post/' + post.post_id}>
+        <Link className="compact-post-title" to={'/post/' + post.post_id}>
           {highlightWords(post.title, highlight)}
-        </a>
+        </Link>
 
         <div className="compact-post-stats">
           {countLabel(post.score, 'vote', 'votes')} · {countLabel(post.comment_count, 'comment', 'comments')}

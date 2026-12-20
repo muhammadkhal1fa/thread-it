@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import Navbar from './components/Navbar.jsx'
 import HomePage from './pages/HomePage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
@@ -9,40 +10,45 @@ import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
 import CreatePostPage from './pages/CreatePostPage.jsx'
 import { logout } from './api/auth.js'
 
-function getCommunityNameFromPath(pathname) {
-  const match = pathname.match(/^\/t\/([^/]+)\/?$/) 
-  //community names must follow a certain "/t/Expedition33" or like "/t/Expedition33/"
-  //.match returns null if the community path is written incorrectly 
-  if (!match) return ''
-  return decodeURIComponent(match[1]) //because match [1] conatins the community name "Expedition33"
+
+// the two components below read values from the URL and pass them to their page as props
+// the key makes React start the page from scratch when the value changes
+// without it, switching communities would keep the old community's state
+
+// /search?q=cats gives query = 'cats'
+function SearchRoute() {
+  const [searchParams] = useSearchParams()
+  const query = (searchParams.get('q') ?? '').trim()
+  return <SearchPage key={query} query={query} />
 }
 
-function getPageFromPath(pathname) {
-  if (pathname === '/settings') return 'settings'
-  if (pathname === '/search') return 'search'
-  if (pathname === '/submit') return 'create-post'
-  if (pathname.startsWith('/mod/analytics')) return 'mod-analytics'
-  if (getCommunityNameFromPath(pathname)) return 'community'
-  return 'home'
+// /t/webdev gives name = 'webdev' (the router already decodes things like %20 and the hashtag thing)
+function CommunityRoute({ currentUser, onOpenAuth }) {
+  const { name } = useParams()
+  return <CommunityPage key={name} communityName={name} currentUser={currentUser} onOpenAuth={onOpenAuth} />
 }
 
-// the q in /search?q=...
-function getSearchQueryFromUrl() {
-  const q = new URLSearchParams(window.location.search).get('q')
-  if (q === null) return ''
-  return q.trim()
+// shown when the URL matches none of the routes
+function NotFoundPage() {
+  return (
+    <main>
+      <h1>Page not found</h1>
+      <p>This page doesn't exist goodnight</p>
+      <Link to="/">Go home</Link>
+    </main>
+  )
 }
 
 export default function App() {
-  const [page, setPage] = useState(() => getPageFromPath(window.location.pathname))
-  const [searchQuery, setSearchQuery] = useState(getSearchQueryFromUrl)
-  const [communityName, setCommunityName] = useState(() => getCommunityNameFromPath(window.location.pathname))
+  const navigate = useNavigate() // changes the page from code
+  const { key } = useLocation() // different for every navigation, even to the same page
+  const navigationType = useNavigationType() // 'PUSH' or 'REPLACE' for a new page, 'POP' for back / forward
+
   // which auth pop up is open: '' (none), 'login' or 'signup'
   const [authMode, setAuthMode] = useState('')
   // the logged in user, or null when nobody is logged in
   const [currentUser, setCurrentUser] = useState(null)
 
-  // ask the backend who is logged in (the session cookie decides)
   useEffect(() => {
     const loadCurrentUser = async () => {
       try {
@@ -57,67 +63,10 @@ export default function App() {
     loadCurrentUser()
   }, [])
 
+  // start new pages at the top, but let back / forward keep their scroll position
   useEffect(() => {
-    const handlePopState = () => {
-      setPage(getPageFromPath(window.location.pathname))
-      setSearchQuery(getSearchQueryFromUrl())
-      setCommunityName(getCommunityNameFromPath(window.location.pathname))
-    }
-
-    const handleCommunityLinkClick = (event) => {
-      const link = event.target.closest('a[href^="/t/"]') 
-      //checks that whatever the element clicked on is for a community
-      // that its surrounded by an a href element containing the link to the community
-      if (!link) return
-
-      const nextCommunity = getCommunityNameFromPath(new URL(link.href).pathname)
-      if (!nextCommunity) return
-
-      event.preventDefault() //stops the browser from following the link normally
-      const targetPath = '/t/' + encodeURIComponent(nextCommunity)
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({}, '', targetPath) //pushing into the history of the browser (to be able to get back and forward buttons to work)
-      }
-      setCommunityName(nextCommunity)
-      setPage('community')
-      window.scrollTo(0, 0) //scroll page to top
-    }
-
-    window.addEventListener('popstate', handlePopState)
-    document.addEventListener('click', handleCommunityLinkClick)
-    return () => {
-      window.removeEventListener('popstate', handlePopState)
-      document.removeEventListener('click', handleCommunityLinkClick)
-    }
-  }, [])
-
-  const navigate = (nextPage) => {
-    let targetPath = '/'
-    if (nextPage === 'settings') targetPath = '/settings'
-    if (nextPage === 'mod-analytics') targetPath = '/mod/analytics'
-    if (nextPage === 'create-post') targetPath = '/submit'
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, '', targetPath)
-    }
-    setPage(nextPage)
-  }
-
-  const openSearch = (query) => {
-    const targetUrl = '/search?q=' + encodeURIComponent(query)
-    if (window.location.pathname + window.location.search !== targetUrl) {
-      window.history.pushState({}, '', targetUrl)
-    }
-    setSearchQuery(query)
-    setPage('search')
-  }
-
-  // go to a community's page, e.g. after posting in it
-  const openCommunity = (name) => {
-    window.history.pushState({}, '', '/t/' + encodeURIComponent(name))
-    setCommunityName(name)
-    setPage('community')
-    window.scrollTo(0, 0)
-  }
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [key, navigationType])
 
   // end the session on the backend, then forget the user here too
   const handleLogOut = async () => {
@@ -129,34 +78,34 @@ export default function App() {
     }
   }
 
-  let content = <HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />
-  if (page === 'settings') {
-    content = <SettingsPage />
-  } else if (page === 'search') {
-    content = <SearchPage key={searchQuery} query={searchQuery} />
-  } else if (page === 'community') {
-    content = <CommunityPage key={communityName} communityName={communityName} currentUser={currentUser} onOpenAuth={setAuthMode} />
-  } else if (page === 'create-post') {
-    content = <CreatePostPage currentUser={currentUser} onOpenAuth={setAuthMode} onPosted={openCommunity} />
-  } else if (page === 'mod-analytics') {
-    content = <ModAnalyticsPage onBackHome={() => navigate('home')} />
-  }
-
   return (
     <>
       <Navbar
         currentUser={currentUser}
-        onGoHome={() => navigate('home')}
-        onOpenSettings={() => navigate('settings')}
-        onOpenCreatePost={() => navigate('create-post')}
-        onSearch={openSearch}
         onOpenAuth={setAuthMode}
         onLogOut={handleLogOut}
-        isModAnalyticsActive={page === 'mod-analytics'}
-        onOpenModAnalytics={() => navigate('mod-analytics')}
       />
-      {content}
 
+      <Routes>
+        <Route path="/" element={<HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
+        <Route path="/search" element={<SearchRoute />} />
+        <Route path="/t/:name" element={<CommunityRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
+        <Route
+          path="/submit"
+          element={
+            <CreatePostPage
+              currentUser={currentUser}
+              onOpenAuth={setAuthMode}
+              onPosted={(name) => navigate('/t/' + encodeURIComponent(name))}
+            />
+          }
+        />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/mod/analytics/*" element={<ModAnalyticsPage onBackHome={() => navigate('/')} />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+
+      {/* sits on top of whichever page is open*/}
       {authMode !== '' && (
         <AuthPopUp
           key={authMode}
