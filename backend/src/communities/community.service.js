@@ -142,6 +142,44 @@ const isModerator = async (userId, communityId) => {
   return result.rows.length > 0;
 };
 
+// the community's numbers for the last 7 days, counted from the real tables
+// visitors: different logged in users who opened one of its posts
+// contributions: new posts + new comments in it
+const getWeeklyStats = async (communityId) => {
+  return redis.cached(`community_weekly:${communityId}`, 300, async () => {
+    const visitors = await pool.query(
+      `SELECT COUNT(DISTINCT post_views.user_id)::int AS count
+       FROM post_views
+       JOIN posts ON posts.post_id = post_views.post_id
+       WHERE posts.community_id = $1
+         AND post_views.viewed_at > NOW() - INTERVAL '7 days'`,
+      [communityId],
+    );
+
+    const posts = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM posts
+       WHERE community_id = $1
+         AND date_of_publish > NOW() - INTERVAL '7 days'`,
+      [communityId],
+    );
+
+    const comments = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM comments
+       JOIN posts ON posts.post_id = comments.post_id
+       WHERE posts.community_id = $1
+         AND comments.created_at > NOW() - INTERVAL '7 days'`,
+      [communityId],
+    );
+
+    return {
+      weekly_visitors: visitors.rows[0].count,
+      weekly_contributions: posts.rows[0].count + comments.rows[0].count,
+    };
+  });
+};
+
 const listCommunityRules = async (communityId) => {
   return redis.cached(`community_rules:${communityId}`, 300, async () => {
     const result = await pool.query(
@@ -307,6 +345,7 @@ module.exports = {
   setMemberRole,
   listModerators,
   getCommunityById,
+  getWeeklyStats,
   isMember,
   isModerator,
   updateCommunity,

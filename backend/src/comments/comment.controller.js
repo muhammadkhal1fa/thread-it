@@ -28,7 +28,8 @@ const list = async (req, res) => {
         }
 
         const rows = await commentService.getCommentsByPost(postid);//get all comments of the post with author info (flat list)
-        const ordered = sort === 'new' ? [...rows].reverse() : rows;
+        const rowsWithVotes = await commentService.addUserVotes(rows, postid, req.session.userId);//+ how the logged in user voted on each
+        const ordered = sort === 'new' ? [...rowsWithVotes].reverse() : rowsWithVotes;
         const tree = commentService.buildCommentTree(ordered, req.session.userId);//turn the flat list into a tree with replies and can_edit
         const comments = commentService.maskTree(tree);//mask the tree for deleted and removed comments
         const total = commentService.countTree(comments);

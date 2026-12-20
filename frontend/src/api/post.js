@@ -8,6 +8,77 @@ export const TAG_VALUES = {
   'NSFW': 4,
 }
 
+// thrown by fetchPost when the post doesn't exist (or is in a private community you can't see)
+export const POST_NOT_FOUND = 'POST_NOT_FOUND'
+
+function notLoggedInError() {
+  const error = new Error('You need to log in first')
+  error.code = NOT_LOGGED_IN
+  return error
+}
+
+// one post with its author, community, score and the user's vote
+export async function fetchPost(postId) {
+  const response = await fetch(`/api/post/${postId}`)
+  if (response.status === 404 || response.status === 400) {
+    const error = new Error('Post not found')
+    error.code = POST_NOT_FOUND
+    throw error
+  }
+  if (!response.ok) throw new Error('Could not load the post')
+  return response.json()
+}
+
+// value is 1 (upvote), -1 (downvote) or 0 (remove the vote)
+// returns the post's new numbers from the backend: { score, upvotes, downvotes, user_vote }
+export async function votePost(postId, value) {
+  const response = await fetch(`/api/posts/${postId}/vote`, {
+    method: value === 0 ? 'DELETE' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: value === 0 ? undefined : JSON.stringify({ value }),
+  })
+  if (response.status === 401) throw notLoggedInError()
+  if (!response.ok) throw new Error('Could not vote')
+  return response.json()
+}
+
+// same as votePost but for one comment, returns { score, upvotes, downvotes, user_vote }
+export async function voteComment(postId, commentId, value) {
+  const response = await fetch(`/api/posts/${postId}/comments/${commentId}/vote`, {
+    method: value === 0 ? 'DELETE' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: value === 0 ? undefined : JSON.stringify({ value }),
+  })
+  if (response.status === 401) throw notLoggedInError()
+  if (!response.ok) throw new Error('Could not vote')
+  return response.json()
+}
+
+// the post's comments as a tree: every comment has a replies array. sort is 'old' or 'new'
+export async function fetchComments(postId, sort) {
+  const response = await fetch(`/api/posts/${postId}/comments?sort=${sort}`)
+  if (!response.ok) throw new Error('Could not load comments')
+  return response.json()
+}
+
+// adds a comment (parentId null) or a reply, and returns it in the same shape as the tree
+export async function createComment(postId, body, parentId) {
+  const response = await fetch(`/api/posts/${postId}/comments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body, parent_comment_id: parentId }),
+  })
+  if (response.status === 401) throw notLoggedInError()
+
+  const data = await response.json()
+  if (!response.ok) {
+    let message = 'Could not post the comment'
+    if (data && data.error) message = data.error
+    throw new Error(message)
+  }
+  return data
+}
+
 // creates a post and returns it. image and video are URLs, or '' for none.
 // throws an Error with code NOT_LOGGED_IN on 401, otherwise with the backend's message.
 export async function createPost({ communityId, title, body, tag, image, video }) {
