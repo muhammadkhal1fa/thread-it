@@ -183,6 +183,23 @@
   gap: 12px;
 }
 
+.navbar-more-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.navbar-more-item-title {
+  display: block;
+}
+
+.navbar-more-item-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .navbar-more-item-content svg {
   flex-shrink: 0;
   color: var(--black);

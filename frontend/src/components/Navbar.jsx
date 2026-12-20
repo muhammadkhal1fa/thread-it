@@ -112,6 +112,24 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
           {/* drop down menu is shown only when menu is open*/}
           {isMenuOpen && (
             <div className="navbar-more-menu" role="menu">
+              {currentUser && (
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  onClick={() => {
+                    setIsMenuOpen(false)
+                    navigate('/u/' + encodeURIComponent(currentUser.username))
+                  }}
+                >
+                  <span className="navbar-more-item-content">
+                    <img className="navbar-more-avatar" src={avatarUrl} alt="" />
+                    <span>
+                      <span className="navbar-more-item-title">View Profile</span>
+                      <span className="navbar-more-item-sub">u/{currentUser.username}</span>
+                    </span>
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 className="navbar-more-item"
