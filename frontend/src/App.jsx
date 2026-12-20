@@ -6,6 +6,8 @@ import SearchPage from './pages/SearchPage.jsx'
 import CommunityPage from './pages/CommunityPage.jsx'
 import AuthPopUp from './components/AuthPopUp.jsx'
 import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
+import CreatePostPage from './pages/CreatePostPage.jsx'
+import { logout } from './api/auth.js'
 
 function getCommunityNameFromPath(pathname) {
   const match = pathname.match(/^\/t\/([^/]+)\/?$/) 
@@ -18,6 +20,7 @@ function getCommunityNameFromPath(pathname) {
 function getPageFromPath(pathname) {
   if (pathname === '/settings') return 'settings'
   if (pathname === '/search') return 'search'
+  if (pathname === '/submit') return 'create-post'
   if (pathname.startsWith('/mod/analytics')) return 'mod-analytics'
   if (getCommunityNameFromPath(pathname)) return 'community'
   return 'home'
@@ -89,12 +92,10 @@ export default function App() {
   }, [])
 
   const navigate = (nextPage) => {
-    const targetPath =
-      nextPage === 'settings'
-        ? '/settings'
-        : nextPage === 'mod-analytics'
-          ? '/mod/analytics'
-          : '/'
+    let targetPath = '/'
+    if (nextPage === 'settings') targetPath = '/settings'
+    if (nextPage === 'mod-analytics') targetPath = '/mod/analytics'
+    if (nextPage === 'create-post') targetPath = '/submit'
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath)
     }
@@ -110,6 +111,24 @@ export default function App() {
     setPage('search')
   }
 
+  // go to a community's page, e.g. after posting in it
+  const openCommunity = (name) => {
+    window.history.pushState({}, '', '/t/' + encodeURIComponent(name))
+    setCommunityName(name)
+    setPage('community')
+    window.scrollTo(0, 0)
+  }
+
+  // end the session on the backend, then forget the user here too
+  const handleLogOut = async () => {
+    try {
+      await logout()
+      setCurrentUser(null)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   let content = <HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />
   if (page === 'settings') {
     content = <SettingsPage />
@@ -117,6 +136,8 @@ export default function App() {
     content = <SearchPage key={searchQuery} query={searchQuery} />
   } else if (page === 'community') {
     content = <CommunityPage key={communityName} communityName={communityName} currentUser={currentUser} onOpenAuth={setAuthMode} />
+  } else if (page === 'create-post') {
+    content = <CreatePostPage currentUser={currentUser} onOpenAuth={setAuthMode} onPosted={openCommunity} />
   } else if (page === 'mod-analytics') {
     content = <ModAnalyticsPage onBackHome={() => navigate('home')} />
   }
@@ -127,8 +148,10 @@ export default function App() {
         currentUser={currentUser}
         onGoHome={() => navigate('home')}
         onOpenSettings={() => navigate('settings')}
+        onOpenCreatePost={() => navigate('create-post')}
         onSearch={openSearch}
         onOpenAuth={setAuthMode}
+        onLogOut={handleLogOut}
         isModAnalyticsActive={page === 'mod-analytics'}
         onOpenModAnalytics={() => navigate('mod-analytics')}
       />

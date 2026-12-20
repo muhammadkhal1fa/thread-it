@@ -6,8 +6,10 @@ export default function Navbar({
   currentUser,
   onGoHome,
   onOpenSettings,
+  onOpenCreatePost,
   onSearch,
   onOpenAuth,
+  onLogOut,
   isModAnalyticsActive = false,
   onOpenModAnalytics,
 }) {
@@ -67,6 +69,27 @@ export default function Navbar({
           </svg>
           <span>Mod Insights</span>
         </a>
+        {/* only logged in users can create posts */}
+        {currentUser && (
+          <a
+            href="/submit"
+            className="btn navbar-create"
+            onClick={(e) => {
+              if (onOpenCreatePost) {
+                e.preventDefault()
+                onOpenCreatePost()
+              }
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <line x1="12" y1="8" x2="12" y2="16" />
+              <line x1="8" y1="12" x2="16" y2="12" />
+            </svg>
+            <span>Create</span>
+          </a>
+        )}
+
         {/* only logged out users need these */}
         {!currentUser && (
           <>
@@ -124,7 +147,10 @@ export default function Navbar({
                 type="button"
                 className="navbar-more-item"
                 role="menuitem"
-                onClick={() => setIsMenuOpen(false)}
+                onClick={() => {
+                  setIsMenuOpen(false)
+                  if (onLogOut) onLogOut()
+                }}
               >
                 <span className="navbar-more-item-content">
                   <LogOutIcon />
