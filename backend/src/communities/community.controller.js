@@ -55,7 +55,9 @@ const getById = async (req, res) => {
       return res.status(200).json({ community_id, name, description, category, visibility });
     }
 
-    return res.status(200).json(community);
+    // the weekly_visitors / weekly_contributions columns are never updated, so count them from the last 7 days instead
+    const weeklyStats = await communityService.getWeeklyStats(communityId);
+    return res.status(200).json({ ...community, ...weeklyStats });
   } catch (err) {
     console.error('Error fetching community:', err);
     return res.status(500).json({ error: 'Internal server error' });

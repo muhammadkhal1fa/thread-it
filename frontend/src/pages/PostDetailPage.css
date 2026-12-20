@@ -1,0 +1,181 @@
+/* same outer grid as HomePage / CommunityPage: left column, then post + sidebar centred */
+.post-detail-page {
+  display: grid;
+  grid-template-columns: 336px 1fr;
+  gap: 16px;
+  padding: 18px 18px 40px;
+}
+
+.post-detail-main {
+  display: grid;
+  grid-template-columns: minmax(0, 756px) 316px;
+  justify-content: center;
+  align-items: start;
+  gap: 24px;
+  min-width: 0;
+}
+
+.post-detail-body {
+  min-width: 0;
+}
+
+/* the pills from PostCard.css read these two, the colours come from :root */
+.post-detail {
+  --card-radius: 16px;
+  --pill-bg: var(--grey);
+
+  padding: 0 0 8px;
+  color: var(--text);
+}
+
+/* ---------- top row: back button, community, time, author ---------- */
+
+.post-detail-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.post-detail-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--grey);
+  color: var(--text-strong);
+}
+
+.post-detail-back:hover {
+  background: var(--pill-hover);
+}
+
+.post-detail-community-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: lowercase;
+}
+
+.post-detail-meta {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.post-detail-community {
+  font-weight: 600;
+  color: var(--text-strong);
+  text-decoration: none;
+}
+
+.post-detail-community:hover {
+  text-decoration: underline;
+}
+
+.post-detail-dot {
+  margin: 0 4px;
+}
+
+.post-detail-dot,
+.post-detail-time,
+.post-detail-author {
+  color: var(--muted);
+}
+
+/* ---------- the post ---------- */
+
+.post-detail-title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.post-detail-text {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--text-strong);
+  white-space: pre-wrap; /* keep the line breaks the author typed */
+  overflow-wrap: anywhere;
+}
+
+.post-detail-text.blurred {
+  filter: blur(6px);
+}
+
+.post-detail .interactions {
+  margin-top: 4px;
+}
+
+/* ---------- comments ---------- */
+
+.post-detail-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  scroll-margin-top: 72px; /* so the navbar doesn't cover it after scrolling here */
+}
+
+.post-detail-fake-box {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+
+.post-detail-fake-box:hover {
+  border-color: var(--text-strong);
+}
+
+.post-detail-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.post-detail-sort select {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.post-detail-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.post-detail-error {
+  margin: 0;
+  color: var(--red);
+  font-size: 13px;
+}

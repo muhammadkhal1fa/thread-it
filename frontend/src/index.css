@@ -14,6 +14,12 @@
   --text: rgb(51, 61, 66);
   --text-strong: #0f1a1c;
 
+  /* vote / pill colours, same values PostCard.css uses on .postCard (the post page needs them too) */
+  --pill-hover: #d9e0e4;
+  --downvote: #6a5cff;
+  --upvote-hover: #d93900;
+  --downvote-hover: #5244e6;
+
   /* Reddit's font is Reddit Sans absolute cinema */
   --font: "Reddit Sans", system-ui, "Segoe UI", Roboto, sans-serif;
   --radius: 999px;
