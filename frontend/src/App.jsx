@@ -31,9 +31,9 @@ function CommunityRoute({ currentUser, onOpenAuth }) {
 }
 
 // /u/SteamTrainDude gives username = 'SteamTrainDude'
-function ProfileRoute({ currentUser }) {
+function ProfileRoute({ currentUser, onOpenAuth }) {
   const { username } = useParams()
-  return <ProfilePage key={username} username={username} currentUser={currentUser} />
+  return <ProfilePage key={username} username={username} currentUser={currentUser} onOpenAuth={onOpenAuth} />
 }
 
 // shown when the URL matches none of the routes
@@ -97,7 +97,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="/search" element={<SearchRoute />} />
-        <Route path="/u/:username" element={<ProfileRoute currentUser={currentUser} />} />
+        <Route path="/u/:username" element={<ProfileRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="/t/:name" element={<CommunityRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route
           path="/submit"

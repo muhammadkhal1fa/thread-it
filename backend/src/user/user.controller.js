@@ -1,5 +1,9 @@
 const userService = require('./user.service');
 const userStorage = require('./user.storage');
+const postService = require('../posts/post.service');
+const commentService = require('../comments/comment.service');
+
+const PAGE_SIZE = 25;
 
 const PROFILE_FIELDS = ['displayname', 'dob'];
 
@@ -189,9 +193,74 @@ const deleteAvatar = async (req, res) => {
   }
 };
 
+// page 1 by default, anything that isn't a whole number from 1 up counts as page 1
+const parsePage = (value) => {
+  const page = Number(value);
+  if (!Number.isInteger(page) || page < 1) {
+    return 1;
+  }
+  return page;
+};
+
+// GET /users/:id/posts?sort=new&page=1
+const listPosts = async (req, res) => {
+  const userId = parseUserId(req.params.id);
+  if (!userId) {
+    return res.status(400).json({ error: 'Invalid user ID' });
+  }
+
+  const sort = req.query.sort || 'new';
+  if (!postService.SORT_OPTIONS[sort]) {
+    return res.status(400).json({ error: 'Sort must be one of: new, old, top, hot' });
+  }
+
+  const page = parsePage(req.query.page);
+  const offset = (page - 1) * PAGE_SIZE;
+
+  try {
+    const profile = await userService.getPublicProfile(userId);
+    if (!profile) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const posts = await postService.getPostsByAuthor(userId, req.session.userId, sort, PAGE_SIZE, offset);
+    // hasMore tells the frontend if there's another page
+    return res.status(200).json({ page, sort, posts, hasMore: posts.length === PAGE_SIZE });
+  } catch (err) {
+    console.error('Error listing user posts:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// GET /users/:id/comments?page=1 (newest first)
+const listComments = async (req, res) => {
+  const userId = parseUserId(req.params.id);
+  if (!userId) {
+    return res.status(400).json({ error: 'Invalid user ID' });
+  }
+
+  const page = parsePage(req.query.page);
+  const offset = (page - 1) * PAGE_SIZE;
+
+  try {
+    const profile = await userService.getPublicProfile(userId);
+    if (!profile) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const comments = await commentService.getCommentsByAuthor(userId, req.session.userId, PAGE_SIZE, offset);
+    return res.status(200).json({ page, comments, hasMore: comments.length === PAGE_SIZE });
+  } catch (err) {
+    console.error('Error listing user comments:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 module.exports = {
   deleteAvatar,
   getById,
+  listComments,
+  listPosts,
   uploadAvatar,
   update,
 };

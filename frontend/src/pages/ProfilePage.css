@@ -76,6 +76,70 @@
   text-align: center;
 }
 
+/* one comment, separated by a line like the posts */
+.profile-comment {
+  padding: 16px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-comment-place {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.profile-comment-community {
+  flex-shrink: 0;
+  color: var(--text-strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.profile-comment-post {
+  overflow: hidden;
+  color: var(--text);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-comment-community:hover,
+.profile-comment-post:hover {
+  text-decoration: underline;
+}
+
+.profile-comment-dot {
+  color: var(--muted);
+}
+
+.profile-comment-meta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.profile-comment-author {
+  color: var(--text-strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.profile-comment-body {
+  margin: 8px 0 0;
+  color: var(--text-strong);
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.profile-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+}
+
 /* the card on the right */
 .profile-card {
   overflow: hidden;

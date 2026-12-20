@@ -45,3 +45,25 @@ export async function createPost({ communityId, title, body, tag, image, video }
 
   return data
 }
+
+// value is 1 (up), -1 (down) or 0 (take the vote back)
+// throws an Error with code NOT_LOGGED_IN on 401
+export async function votePost(postId, value) {
+  let response = null
+  if (value === 0) {
+    response = await fetch('/api/posts/' + postId + '/vote', { method: 'DELETE' })
+  } else {
+    response = await fetch('/api/posts/' + postId + '/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value }),
+    })
+  }
+
+  if (response.status === 401) {
+    const error = new Error('You need to log in first')
+    error.code = NOT_LOGGED_IN
+    throw error
+  }
+  if (!response.ok) throw new Error('Could not vote')
+}

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { fetchUserByUsername } from '../api/user.js'
-import { countLabel, formatCount, getUserIcon, timeAgo } from '../utils/format.js'
+import PostCard from '../components/PostCard.jsx'
+import { fetchUserByUsername, fetchUserComments, fetchUserPosts } from '../api/user.js'
+import { votePost } from '../api/post.js'
+import { joinCommunity, NOT_LOGGED_IN } from '../api/community.js'
+import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
 import './ProfilePage.css'
 
 const TABS = [
@@ -26,12 +29,21 @@ function formatDate(dateText) {
   })
 }
 
-export default function ProfilePage({ username, currentUser }) {
+export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   // '' when fine, otherwise the message to show instead of the profile
   const [error, setError] = useState('')
   const [activeTab, setActiveTab] = useState('overview')
+
+  // the pages of posts and comments loaded so far
+  const [posts, setPosts] = useState([])
+  const [postsPage, setPostsPage] = useState(1)
+  const [hasMorePosts, setHasMorePosts] = useState(false)
+  const [comments, setComments] = useState([])
+  const [commentsPage, setCommentsPage] = useState(1)
+  const [hasMoreComments, setHasMoreComments] = useState(false)
+  const [listError, setListError] = useState(false)
 
   // runs once when the page opens (App gives every username its own page)
   useEffect(() => {
@@ -40,8 +52,21 @@ export default function ProfilePage({ username, currentUser }) {
         const found = await fetchUserByUsername(username)
         if (found === null) {
           setError('Sorry, nobody on thread-it goes by that name.')
-        } else {
-          setUser(found)
+          return
+        }
+        setUser(found)
+
+        // first page of both lists, the Overview tab mixes them
+        try {
+          const postData = await fetchUserPosts(found.user_id, 1)
+          const commentData = await fetchUserComments(found.user_id, 1)
+          setPosts(postData.posts)
+          setHasMorePosts(postData.hasMore)
+          setComments(commentData.comments)
+          setHasMoreComments(commentData.hasMore)
+        } catch (err) {
+          console.error(err)
+          setListError(true)
         }
       } catch (err) {
         console.error(err)
@@ -52,6 +77,61 @@ export default function ProfilePage({ username, currentUser }) {
     }
     loadUser()
   }, [username])
+
+  const loadMorePosts = async () => {
+    try {
+      const data = await fetchUserPosts(user.user_id, postsPage + 1)
+      setPosts([...posts, ...data.posts])
+      setPostsPage(postsPage + 1)
+      setHasMorePosts(data.hasMore)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const loadMoreComments = async () => {
+    try {
+      const data = await fetchUserComments(user.user_id, commentsPage + 1)
+      setComments([...comments, ...data.comments])
+      setCommentsPage(commentsPage + 1)
+      setHasMoreComments(data.hasMore)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleVote = async (postId, value) => {
+    try {
+      await votePost(postId, value)
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        console.error(err)
+      }
+      return
+    }
+
+    // update only the voted post: new vote + new score
+    setPosts(
+      posts.map((post) => {
+        if (post.post_id !== postId) return post
+        return { ...post, user_vote: value, score: post.score - post.user_vote + value }
+      }),
+    )
+  }
+
+  const handleJoin = async (communityId) => {
+    try {
+      await joinCommunity(communityId)
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
+      console.error(err)
+    }
+  }
 
   if (loading) {
     return <main className="profile-page"><p className="profile-message">Loading…</p></main>
@@ -74,15 +154,60 @@ export default function ProfilePage({ username, currentUser }) {
     isOwnProfile = true
   }
 
-  // what each tab says until the backend can list a user's posts and comments
-  let emptyText = 'u/' + user.username + "'s posts and comments will show up here."
-  if (activeTab === 'posts') {
-    emptyText = 'u/' + user.username + ' has ' + countLabel(user.posts, 'post', 'posts') + '. They will show up here.'
-  } else if (activeTab === 'comments') {
-    emptyText = 'u/' + user.username + ' has ' + countLabel(user.comments, 'comment', 'comments') + '. They will show up here.'
+  // the Overview tab: posts and comments together, newest first
+  const overviewItems = []
+  for (const post of posts) {
+    overviewItems.push({ key: 'post-' + post.post_id, date: post.date_of_publish, post: post })
   }
-  if (user.posts === 0 && user.comments === 0) {
-    emptyText = 'u/' + user.username + " hasn't posted or commented yet."
+  for (const comment of comments) {
+    overviewItems.push({ key: 'comment-' + comment.post_id + '-' + comment.comment_id, date: comment.created_at, comment: comment })
+  }
+  overviewItems.sort((a, b) => new Date(b.date) - new Date(a.date))
+
+  const renderComment = (comment) => (
+    <ProfileComment
+      key={comment.post_id + '-' + comment.comment_id}
+      comment={comment}
+      username={user.username}
+    />
+  )
+
+  let feed = null
+  if (listError) {
+    feed = <p className="profile-empty">Couldn't load posts and comments.</p>
+  } else if (activeTab === 'posts') {
+    if (posts.length === 0) {
+      feed = <p className="profile-empty">u/{user.username} hasn't posted yet.</p>
+    } else {
+      feed = (
+        <>
+          {posts.map((post) => (
+            <PostCard key={post.post_id} post={post} onVote={handleVote} onJoin={handleJoin} />
+          ))}
+          {hasMorePosts && <ShowMoreButton onClick={loadMorePosts} />}
+        </>
+      )
+    }
+  } else if (activeTab === 'comments') {
+    if (comments.length === 0) {
+      feed = <p className="profile-empty">u/{user.username} hasn't commented yet.</p>
+    } else {
+      feed = (
+        <>
+          {comments.map(renderComment)}
+          {hasMoreComments && <ShowMoreButton onClick={loadMoreComments} />}
+        </>
+      )
+    }
+  } else if (overviewItems.length === 0) {
+    feed = <p className="profile-empty">u/{user.username} hasn't posted or commented yet.</p>
+  } else {
+    feed = overviewItems.map((item) => {
+      if (item.post) {
+        return <PostCard key={item.key} post={item.post} onVote={handleVote} onJoin={handleJoin} />
+      }
+      return renderComment(item.comment)
+    })
   }
 
   return (
@@ -118,7 +243,7 @@ export default function ProfilePage({ username, currentUser }) {
         </div>
 
         <div className="profile-feed">
-          <p className="profile-empty">{emptyText}</p>
+          {feed}
         </div>
       </div>
 
@@ -144,6 +269,47 @@ export default function ProfilePage({ username, currentUser }) {
         </div>
       </aside>
     </main>
+  )
+}
+
+// one comment in the list: where it was left, who it replied to, and the text
+function ProfileComment({ comment, username }) {
+  const communityUrl = '/t/' + encodeURIComponent(comment.community.name)
+  const postUrl = '/post/' + comment.post.post_id
+
+  return (
+    <article className="profile-comment">
+      <div className="profile-comment-place">
+        <Link className="profile-comment-community" to={communityUrl}>t/{comment.community.name}</Link>
+        <span className="profile-comment-dot">•</span>
+        <Link className="profile-comment-post" to={postUrl}>{comment.post.title}</Link>
+      </div>
+
+      <div className="profile-comment-meta">
+        <span className="profile-comment-author">{username}</span>
+        {comment.replied_to ? (
+          <>
+            {' replied to '}
+            <Link className="profile-comment-author" to={'/u/' + encodeURIComponent(comment.replied_to)}>
+              {comment.replied_to}
+            </Link>
+          </>
+        ) : (
+          ' commented'
+        )}
+        {' '}{timeAgo(comment.created_at)}
+      </div>
+
+      <p className="profile-comment-body">{comment.body}</p>
+    </article>
+  )
+}
+
+function ShowMoreButton({ onClick }) {
+  return (
+    <div className="profile-more">
+      <button type="button" className="btn btn-grey" onClick={onClick}>Show more</button>
+    </div>
   )
 }
 

@@ -25,3 +25,20 @@ export async function fetchUserByUsername(username) {
 
   return fetchUser(match.user_id)
 }
+
+// one page (25) of the posts a user wrote: { page, sort, posts, hasMore }
+// posts have the same shape as the home feed, so PostCard can show them
+export async function fetchUserPosts(userId, page) {
+  const params = new URLSearchParams({ sort: 'new', page: String(page) })
+  const response = await fetch('/api/users/' + userId + '/posts?' + params.toString())
+  if (!response.ok) throw new Error('Could not load posts')
+  return response.json()
+}
+
+// one page (25) of the comments a user wrote, newest first: { page, comments, hasMore }
+export async function fetchUserComments(userId, page) {
+  const params = new URLSearchParams({ page: String(page) })
+  const response = await fetch('/api/users/' + userId + '/comments?' + params.toString())
+  if (!response.ok) throw new Error('Could not load comments')
+  return response.json()
+}

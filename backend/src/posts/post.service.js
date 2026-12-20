@@ -306,6 +306,23 @@ const getHotPosts = async (
   return result.rows.map((row) => formatPost(row, userId));
 };
 
+// all posts one user wrote, for their profile page ($2 = the viewer, null if logged out)
+// private community posts only show to members of that community
+const getPostsByAuthor = async (authorId, viewerId, sort, limit, offset) => {
+  const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.new;
+  const result = await pool.query(
+    `${FEED_SELECT}
+     WHERE p.author_id = $1 AND p.is_removed = FALSE
+       AND (c.visibility = 'public'
+            OR EXISTS (SELECT 1 FROM community_members m
+                       WHERE m.community_id = p.community_id AND m.user_id = $2))
+     ORDER BY ${orderBy}, p.post_id DESC
+     LIMIT $3 OFFSET $4`,
+    [authorId, viewerId ?? null, limit, offset],
+  );
+  return result.rows.map((row) => formatPost(row, viewerId));
+};
+
 // remember that this user opened this post
 const logView = (userId, postId) =>
   pool.query(
@@ -327,5 +344,6 @@ module.exports = {
   getPostDetail,
   getPostsByIds,
   getHotPosts,
+  getPostsByAuthor,
   logView,
 };
