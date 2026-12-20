@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { formatCount, timeAgo } from "../utils/format.js";
 import {
   UpArrow,
@@ -15,7 +16,7 @@ export default function PostCard({ post, onVote, onJoin }) {
   const [revealed, setRevealed] = useState(false);
 
   const postUrl = `/post/${post.post_id}`;
-  const communityUrl = `/communities/${post.community?.community_id}`;
+  const communityUrl = `/t/${encodeURIComponent(post.community?.name)}`;
   const userVote = post.user_vote ?? 0;
   const voteClass =
     userVote === 1 ? "upvoted" : userVote === -1 ? "downvoted" : "";
@@ -42,9 +43,9 @@ export default function PostCard({ post, onVote, onJoin }) {
       <div className="postCardTop">
         <div className="postCardTopLeft">
           <span className="userPic" aria-hidden="true"></span>
-          <a className="communityName" href={communityUrl}>
+          <Link className="communityName" to={communityUrl}>
             t/{post.community?.name}
-          </a>
+          </Link>
           <span className="dot" aria-hidden="true">
             •
           </span>
@@ -69,9 +70,9 @@ export default function PostCard({ post, onVote, onJoin }) {
         </div>
       </div>
 
-      <a className="title" href={postUrl} dir="auto">
+      <Link className="title" to={postUrl} dir="auto">
         {post.title}
-      </a>
+      </Link>
 
       {(isSpoiler || post.flair) && (
         <div className="tags">
@@ -143,14 +144,14 @@ export default function PostCard({ post, onVote, onJoin }) {
           </button>
         </div>
 
-        <a className="comments" href={`${postUrl}#comments`}>
+        <Link className="comments" to={`${postUrl}#comments`}>
           <span className="bubble">
             <CommentIcon />
           </span>
           <span className="commentCount">
             {formatCount(post.comment_count)}
           </span>
-        </a>
+        </Link>
 
         <button type="button" className="sharing" onClick={copyLink}>
           <span className="arrow">

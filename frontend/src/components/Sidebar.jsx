@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import './Sidebar.css'
 
 // communities
@@ -21,13 +22,13 @@ export default function Sidebar() {
         <ul className="community-list">
           {COMMUNITIES.map((c) => (
             <li key={c.name}>
-              <a href={`/t/${c.name}`} className="community">
+              <Link to={`/t/${encodeURIComponent(c.name)}`} className="community">
                 <span className="community-icon">{c.name[0]}</span>
                 <span>
                   <span className="community-name">t/{c.name}</span>
                   <span className="community-members">{c.members.toLocaleString()} members</span>
                 </span>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router'
 import SearchBar from './SearchBar.jsx'
 import './Navbar.css'
 
-export default function Navbar({
-  currentUser,
-  onGoHome,
-  onOpenSettings,
-  onOpenCreatePost,
-  onSearch,
-  onOpenAuth,
-  onLogOut,
-  isModAnalyticsActive = false,
-  onOpenModAnalytics,
-}) {
+export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
+  const navigate = useNavigate()
   // menu here is the more options button (the three beeg dots)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
@@ -38,56 +30,30 @@ export default function Navbar({
   return (
     // main logo
     <header className="navbar"> 
-      <a
-        className="navbar-logo"
-        href="/"
-        onClick={(e) => {
-          if (onGoHome) {
-            e.preventDefault()
-            onGoHome()
-          }
-        }}
-      >
-        thread-it
-      </a>
+      <Link className="navbar-logo" to="/">thread-it</Link>
       
-      <SearchBar onSearch={onSearch} />
+      <SearchBar />
       
       <nav className="navbar-actions">
-        <a
-          href="/mod/analytics"
-          className={isModAnalyticsActive ? 'btn btn-mod active' : 'btn btn-mod'}
-          onClick={(e) => {
-            if (onOpenModAnalytics) {
-              e.preventDefault()
-              onOpenModAnalytics()
-            }
-          }}
+        <NavLink
+          to="/mod/analytics"
+          className={({ isActive }) => (isActive ? 'btn btn-mod active' : 'btn btn-mod')}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
           </svg>
           <span>Mod Insights</span>
-        </a>
+        </NavLink>
         {/* only logged in users can create posts */}
         {currentUser && (
-          <a
-            href="/submit"
-            className="btn navbar-create"
-            onClick={(e) => {
-              if (onOpenCreatePost) {
-                e.preventDefault()
-                onOpenCreatePost()
-              }
-            }}
-          >
+          <Link to="/submit" className="btn navbar-create">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="3" />
               <line x1="12" y1="8" x2="12" y2="16" />
               <line x1="8" y1="12" x2="16" y2="12" />
             </svg>
             <span>Create</span>
-          </a>
+          </Link>
         )}
 
         {/* only logged out users need these */}
@@ -116,7 +82,7 @@ export default function Navbar({
                 role="menuitem"
                 onClick={() => {
                   setIsMenuOpen(false)
-                  onOpenSettings?.()
+                  navigate('/settings')
                 }}
               >
                 <span className="navbar-more-item-content">
