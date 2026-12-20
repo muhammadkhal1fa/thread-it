@@ -1,0 +1,206 @@
+/* ---------- comment box (new comment + reply) ---------- */
+
+.comment-box {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--white);
+  overflow: hidden;
+}
+
+.comment-box:focus-within {
+  border-color: var(--text-strong);
+}
+
+.comment-box textarea {
+  min-height: 72px;
+  padding: 12px 16px 4px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-strong);
+  background: transparent;
+}
+
+.comment-box-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px 8px;
+}
+
+.comment-box-actions .btn {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+/* ---------- comments ---------- */
+
+.comment-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.comment {
+  padding-top: 8px;
+}
+
+.comment-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.comment-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--grey);
+}
+
+.comment-author {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.comment-dot,
+.comment-time {
+  color: var(--muted);
+}
+
+/* the thread line sits under the avatar, the comment text next to it */
+.comment-content {
+  display: flex;
+}
+
+.comment-thread-line {
+  flex: 0 0 24px;
+  position: relative;
+}
+
+.comment-thread-line::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 0;
+  left: 11px;
+  width: 1px;
+  background: var(--border);
+}
+
+.comment-main {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+}
+
+.comment-body {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-strong);
+  white-space: pre-wrap; /* keep the line breaks the user typed */
+  overflow-wrap: anywhere;
+}
+
+.comment-body.gone {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 4px;
+  margin: 2px 0 4px -8px;
+}
+
+.comment-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.comment-reply {
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+}
+
+.comment-reply:hover {
+  background: var(--hover);
+  color: var(--text-strong);
+}
+
+/* up arrow, score, down arrow */
+.comment-vote {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.comment-vote button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  color: inherit;
+}
+
+.comment-vote svg {
+  width: 18px;
+  height: 18px;
+  fill: none; /* outline arrow when not voted */
+}
+
+.comment-score {
+  min-width: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-strong);
+}
+
+.comment-upvote:hover {
+  background: var(--hover);
+  color: var(--orange);
+}
+
+.comment-downvote:hover {
+  background: var(--hover);
+  color: var(--downvote);
+}
+
+/* the arrow you voted with is filled and coloured, and so is the score */
+.comment-vote.upvoted .comment-upvote,
+.comment-vote.upvoted .comment-score {
+  color: var(--orange);
+}
+
+.comment-vote.downvoted .comment-downvote,
+.comment-vote.downvoted .comment-score {
+  color: var(--downvote);
+}
+
+.comment-vote.upvoted .comment-upvote svg,
+.comment-vote.downvoted .comment-downvote svg {
+  fill: currentColor;
+}
+
+.comment-main > .comment-box {
+  margin: 4px 0 8px;
+}

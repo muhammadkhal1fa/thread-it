@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { formatCount, timeAgo } from "../utils/format.js";
 import {
   UpArrow,
@@ -12,6 +12,7 @@ import {
 import "./PostCard.css";
 
 export default function PostCard({ post, onVote, onJoin }) {
+  const navigate = useNavigate()
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
 
@@ -38,8 +39,16 @@ export default function PostCard({ post, onVote, onJoin }) {
     }
   };
 
+  // clicking anywhere on the card opens the post, like reddit
+  // but not when the click was on a link / button / video, or the user was selecting text
+  const openPost = (event) => {
+    if (event.target.closest('a, button, video')) return
+    if (window.getSelection().toString() !== '') return
+    navigate(postUrl)
+  }
+
   return (
-    <article className="postCard">
+    <article className="postCard" onClick={openPost}>
       <div className="postCardTop">
         <div className="postCardTopLeft">
           <span className="userPic" aria-hidden="true"></span>
