@@ -93,3 +93,15 @@ export async function createCommunityPost(communityId, title, body, image) {
   }
   return response.json()
 }
+
+export async function createCommunity({ name, description, category, visibility }) {
+  const response = await fetch('/api/communities', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, description, category, visibility }),
+  })
+  if (response.status === 401) throw notLoggedInError()
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.error || 'Could not create community')
+  return data
+}
