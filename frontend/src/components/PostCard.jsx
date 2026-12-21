@@ -11,40 +11,73 @@ import {
 
 import "./PostCard.css";
 
-export default function PostCard({ post, onVote, onJoin, onReport, currentUserId }) {
+// isJoined: the user is already a member of the post's community, so there is no Join button
+// onDelete(postId): called after the author confirms deleting their post from the ... menu
+// onReport(post): called when a non-author clicks Report from the ... menu
+export default function PostCard({
+  post,
+  onVote,
+  onJoin,
+  isJoined,
+  onDelete,
+  onReport,
+  currentUserId,
+}) {
   const navigate = useNavigate()
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const menuRef = useRef(null);
+  // the ... menu with Edit / Delete (author) or Report (non-author)
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const menuRef = useRef(null)
 
+  // while the menu is open, close it when the user clicks anywhere outside it or presses Escape
   useEffect(() => {
-    if (!isMenuOpen) return;
+    if (!isMenuOpen) return
 
     const handleClickOutside = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setIsMenuOpen(false);
+        setIsMenuOpen(false)
       }
-    };
+    }
 
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
-        setIsMenuOpen(false);
+        setIsMenuOpen(false)
       }
-    };
+    }
 
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleKeyDown)
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isMenuOpen]);
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [isMenuOpen])
 
-  const postAuthorId = post.author_id ?? post.author?.user_id;
+  const postAuthorId = post.author_id ?? post.author?.user_id
   const canReport =
     Boolean(onReport) &&
-    !(currentUserId && postAuthorId && Number(currentUserId) === Number(postAuthorId));
+    !post.can_edit &&
+    !(currentUserId && postAuthorId && Number(currentUserId) === Number(postAuthorId))
+  const hasMenuActions = Boolean(post.can_edit || canReport)
+
+  const toggleMenu = () => {
+    if (hasMenuActions) {
+      setIsMenuOpen((prev) => !prev)
+    }
+  }
+
+  // editing happens on the post page, this opens it with the editor already open
+  const editPost = () => {
+    setIsMenuOpen(false)
+    navigate(postUrl, { state: { edit: true } })
+  }
+
+  const deletePost = () => {
+    setIsMenuOpen(false)
+    if (!window.confirm("Delete this post? This can't be undone.")) return
+    if (onDelete) onDelete(post.post_id)
+  }
 
   const postUrl = `/post/${post.post_id}`;
   const communityUrl = `/t/${encodeURIComponent(post.community?.name)}`;
@@ -52,7 +85,9 @@ export default function PostCard({ post, onVote, onJoin, onReport, currentUserId
   const voteClass =
     userVote === 1 ? "upvoted" : userVote === -1 ? "downvoted" : "";
 
-  const isSpoiler = (post.tags & 1) !== 0; // bit 1 = spoiler
+  const isSpoiler = (post.tag & 1) !== 0; // bit 1 = spoiler
+  const isBrandAffiliate = (post.tag & 2) !== 0 // bit 2 = brand affiliate
+  const isNsfw = (post.tag & 4) !== 0 // bit 4 = NSFW
   const hideSpoiler = isSpoiler && !revealed;
 
   // clicking the active arrow again removes the vote
@@ -72,7 +107,7 @@ export default function PostCard({ post, onVote, onJoin, onReport, currentUserId
   // clicking anywhere on the card opens the post, like reddit
   // but not when the click was on a link / button / video, or the user was selecting text
   const openPost = (event) => {
-    if (event.target.closest('a, button, video, .postOptionsWrapper')) return
+    if (event.target.closest('a, button, video, .optionsWrap, .optionsMenu')) return
     if (window.getSelection().toString() !== '') return
     navigate(postUrl)
   }
@@ -94,34 +129,41 @@ export default function PostCard({ post, onVote, onJoin, onReport, currentUserId
         </div>
 
         <div className="postCardTopRight">
-          <button
-            type="button"
-            className="joinBtn"
-            onClick={() => {
-              if (onJoin) onJoin(post.community.community_id);
-            }}
-          >
-            Join
-          </button>
-          {canReport && (
-            <div className="postOptionsWrapper" ref={menuRef}>
-              <button
-                type="button"
-                className={isMenuOpen ? "options open" : "options"}
-                aria-label="More options"
-                aria-haspopup="menu"
-                aria-expanded={isMenuOpen}
-                onClick={() => setIsMenuOpen((prev) => !prev)}
-              >
-                <DotsIcon />
-              </button>
-
-              {isMenuOpen && (
-                <div className="postOptionsMenu" role="menu">
+          {!isJoined && (
+            <button
+              type="button"
+              className="joinBtn"
+              onClick={() => {
+                if (onJoin) onJoin(post.community.community_id);
+              }}
+            >
+              Join
+            </button>
+          )}
+          <div className="optionsWrap" ref={menuRef}>
+            <button
+              type="button"
+              className="options"
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={isMenuOpen}
+              onClick={toggleMenu}
+            >
+              <DotsIcon />
+            </button>
+            {isMenuOpen && (
+              <div className="optionsMenu" role="menu">
+                {post.can_edit && (
+                  <>
+                    <button type="button" role="menuitem" onClick={editPost}>Edit</button>
+                    <button type="button" role="menuitem" onClick={deletePost}>Delete</button>
+                  </>
+                )}
+                {canReport && (
                   <button
                     type="button"
-                    className="postOptionsItem report"
                     role="menuitem"
+                    className="report"
                     onClick={() => {
                       setIsMenuOpen(false);
                       onReport(post);
@@ -133,10 +175,10 @@ export default function PostCard({ post, onVote, onJoin, onReport, currentUserId
                     </svg>
                     <span>Report</span>
                   </button>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -144,9 +186,11 @@ export default function PostCard({ post, onVote, onJoin, onReport, currentUserId
         {post.title}
       </Link>
 
-      {(isSpoiler || post.flair) && (
+      {(isSpoiler || isBrandAffiliate || isNsfw || post.flair) && (
         <div className="tags">
           {isSpoiler && <span className="spoilerTag">Spoiler</span>}
+          {isNsfw && <span className="nsfwTag">NSFW</span>}
+          {isBrandAffiliate && <span className="brandTag">Brand affiliate</span>}
           {post.flair && (
             <span className="flair" dir="auto">
               {post.flair}

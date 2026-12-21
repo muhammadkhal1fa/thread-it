@@ -4,10 +4,11 @@ import { UpArrow, DownArrow } from './postCardIcons.jsx'
 import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
 import './CommentTree.css'
 
-// a text box with a Comment / Reply button, used for new comments and for replies
+// a text box with a Comment / Reply / Save button, used for new comments, replies and editing
 // onSubmit(text) returns true when it worked, then the box is cleared
-export function CommentBox({ placeholder, submitLabel, onSubmit, onCancel }) {
-  const [text, setText] = useState('')
+// initialText is what the box starts with (the comment's text when editing), empty otherwise
+export function CommentBox({ placeholder, submitLabel, onSubmit, onCancel, initialText }) {
+  const [text, setText] = useState(initialText || '')
   const [isSending, setIsSending] = useState(false)
 
   const handleSubmit = async (event) => {
@@ -52,8 +53,19 @@ export function CommentBox({ placeholder, submitLabel, onSubmit, onCancel }) {
 // the list of comments
 // onReply(text, parentId) posts a reply and returns true when it worked
 // onVote(commentId, value) votes on a comment (value 1, -1 or 0 to remove the vote)
+// onEdit(commentId, text) saves the new text of your own comment and returns true when it worked
+// onDelete(commentId) deletes a comment (after the user confirmed)
+// canModerate: the user moderates this community, so they can delete every comment, not only their own
 // onReport(comment) opens the comment report dialog (optional)
-export default function CommentTree({ comments, onReply, onVote, onReport }) {
+export default function CommentTree({
+  comments,
+  onReply,
+  onVote,
+  onEdit,
+  onDelete,
+  canModerate,
+  onReport,
+}) {
   return (
     <div className="comment-tree">
       {comments.map((comment) => (
@@ -62,6 +74,9 @@ export default function CommentTree({ comments, onReply, onVote, onReport }) {
           comment={comment}
           onReply={onReply}
           onVote={onVote}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          canModerate={canModerate}
           onReport={onReport}
         />
       ))}
@@ -70,8 +85,9 @@ export default function CommentTree({ comments, onReply, onVote, onReport }) {
 }
 
 // one comment and its replies under it (a reply is a comment too, so Comment shows itself again)
-function Comment({ comment, onReply, onVote, onReport }) {
+function Comment({ comment, onReply, onVote, onEdit, onDelete, canModerate, onReport }) {
   const [isReplying, setIsReplying] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -129,6 +145,25 @@ function Comment({ comment, onReply, onVote, onReport }) {
     return worked
   }
 
+  // the author deletes their comment, a moderator removes anyone's
+  let canDelete = false
+  if (comment.can_edit || canModerate) {
+    canDelete = true
+  }
+
+  const deleteThis = () => {
+    if (!window.confirm('Delete this comment?')) return
+    onDelete(comment.comment_id)
+  }
+
+  const saveEdit = async (text) => {
+    const worked = await onEdit(comment.comment_id, text)
+    if (worked) {
+      setIsEditing(false)
+    }
+    return worked
+  }
+
   return (
     <div className="comment">
       <div className="comment-header">
@@ -156,10 +191,23 @@ function Comment({ comment, onReply, onVote, onReport }) {
         <div className="comment-thread-line" />
 
         <div className="comment-main">
-          <p className={isGone ? 'comment-body gone' : 'comment-body'} dir="auto">{comment.body}</p>
+          {!isEditing && (
+            <p className={isGone ? 'comment-body gone' : 'comment-body'} dir="auto">{comment.body}</p>
+          )}
+
+          {/* editing your own comment: the same box as replies, starting with the comment's text */}
+          {isEditing && (
+            <CommentBox
+              placeholder="Edit your comment"
+              submitLabel="Save"
+              initialText={comment.body}
+              onCancel={() => setIsEditing(false)}
+              onSubmit={saveEdit}
+            />
+          )}
 
           {/* the backend refuses votes and replies on deleted / removed comments */}
-          {!isGone && (
+          {!isGone && !isEditing && (
             <div className="comment-actions">
               <div className={voteClass}>
                 <button type="button" className="comment-upvote" title="Upvote" onClick={() => vote(1)}>
@@ -175,6 +223,19 @@ function Comment({ comment, onReply, onVote, onReport }) {
                 <ReplyIcon />
                 <span>Reply</span>
               </button>
+
+              {/* only on your own comments (the backend sends can_edit) */}
+              {comment.can_edit && (
+                <button type="button" className="comment-reply" onClick={() => setIsEditing(true)}>
+                  <span>Edit</span>
+                </button>
+              )}
+
+              {canDelete && (
+                <button type="button" className="comment-reply" onClick={deleteThis}>
+                  <span>Delete</span>
+                </button>
+              )}
 
               {onReport && !comment.can_edit && (
                 <div className="comment-more-wrapper" ref={menuRef}>
@@ -227,6 +288,9 @@ function Comment({ comment, onReply, onVote, onReport }) {
                   comment={reply}
                   onReply={onReply}
                   onVote={onVote}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                  canModerate={canModerate}
                   onReport={onReport}
                 />
               ))}

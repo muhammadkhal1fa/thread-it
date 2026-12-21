@@ -93,46 +93,6 @@
   background: var(--pill-hover);
 }
 
-.postOptionsWrapper {
-  position: relative;
-}
-
-.postOptionsMenu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 25;
-  min-width: 152px;
-  padding: 6px 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--white);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
-}
-
-.postOptionsItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 14px;
-  border: none;
-  background: transparent;
-  color: var(--text-strong);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.postOptionsItem:hover {
-  background: var(--hover);
-}
-
-.postOptionsItem.report:hover {
-  color: var(--orange);
-}
-
 .options {
   display: inline-flex;
   align-items: center;
@@ -154,6 +114,50 @@
 .options svg {
   width: 16px;
   height: 16px;
+}
+
+/* the ... menu (Edit / Delete) on the user's own posts */
+.optionsWrap {
+  position: relative;
+  display: flex;
+}
+
+.optionsMenu {
+  position: absolute;
+  top: 36px;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 8px 0;
+  border-radius: 8px;
+  background: var(--white);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08); /* same as the navbar menus */
+}
+
+.optionsMenu button {
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 14px;
+  text-align: left;
+}
+
+.optionsMenu button:hover {
+  background: var(--hover);
+}
+
+.optionsMenu button.report {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.optionsMenu button.report:hover {
+  color: var(--orange);
 }
 
 .title {
@@ -343,6 +347,24 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
+}
+
+.nsfwTag,
+.brandTag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--white);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.nsfwTag {
+  background: var(--red);
+}
+
+.brandTag {
+  background: var(--muted);
 }
 
 .flair {

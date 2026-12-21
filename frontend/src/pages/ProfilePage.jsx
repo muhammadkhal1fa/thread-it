@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import PostCard from '../components/PostCard.jsx'
 import { fetchUserByUsername, fetchUserComments, fetchUserPosts } from '../api/user.js'
-import { votePost } from '../api/post.js'
+import { deletePost, votePost } from '../api/post.js'
 import { joinCommunity, NOT_LOGGED_IN } from '../api/community.js'
+import { useJoinedCommunities } from '../joinedCommunities.js'
 import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
 import './ProfilePage.css'
 
@@ -44,6 +45,8 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   const [commentsPage, setCommentsPage] = useState(1)
   const [hasMoreComments, setHasMoreComments] = useState(false)
   const [listError, setListError] = useState(false)
+  // shared list of the communities the viewer joined, their posts don't show a Join button
+  const { isJoined, reloadJoined } = useJoinedCommunities()
 
   // runs once when the page opens (App gives every username its own page)
   useEffect(() => {
@@ -100,36 +103,77 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
     }
   }
 
+  // copies the changes into one post of the list
+  const updatePost = (postId, changes) => {
+    setPosts((current) =>
+      current.map((post) => {
+        if (post.post_id !== postId) return post
+        return { ...post, ...changes }
+      }),
+    )
+  }
+
+  // the newest vote request of each post: { postId: requestNumber }
+  // so an older answer from the backend doesn't overwrite a newer click
+  const voteRequests = useRef({})
+
   const handleVote = async (postId, value) => {
+    const oldPost = posts.find((post) => post.post_id === postId)
+
+    let requestNumber = 1
+    if (voteRequests.current[postId]) {
+      requestNumber = voteRequests.current[postId] + 1
+    }
+    voteRequests.current[postId] = requestNumber
+
+    // change the arrows and the score right away, the backend checks it after
+    updatePost(postId, { user_vote: value, score: oldPost.score - oldPost.user_vote + value })
+
     try {
-      await votePost(postId, value)
+      const result = await votePost(postId, value)
+      // a newer click is on its way: its answer will be the right one
+      if (voteRequests.current[postId] !== requestNumber) return
+      // show the backend's numbers (someone else may have voted meanwhile)
+      updatePost(postId, { user_vote: result.user_vote, score: result.score })
     } catch (err) {
+      if (voteRequests.current[postId] === requestNumber) {
+        // the vote didn't go through: put the post back how it was
+        updatePost(postId, { user_vote: oldPost.user_vote, score: oldPost.score })
+      }
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
         console.error(err)
       }
-      return
     }
-
-    // update only the voted post: new vote + new score
-    setPosts(
-      posts.map((post) => {
-        if (post.post_id !== postId) return post
-        return { ...post, user_vote: value, score: post.score - post.user_vote + value }
-      }),
-    )
   }
 
   const handleJoin = async (communityId) => {
     try {
       await joinCommunity(communityId)
+      await reloadJoined() // updates the left nav and every post card of that community
     } catch (err) {
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
         return
       }
       console.error(err)
+    }
+  }
+
+  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  const handleDelete = async (postId) => {
+    try {
+      await deletePost(postId)
+      setPosts(posts.filter((post) => post.post_id !== postId))
+      // only the author can delete, so this is their own profile: one post less
+      setUser({ ...user, posts: user.posts - 1 })
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
+      window.alert(err.message)
     }
   }
 
@@ -182,7 +226,14 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
       feed = (
         <>
           {posts.map((post) => (
-            <PostCard key={post.post_id} post={post} onVote={handleVote} onJoin={handleJoin} />
+            <PostCard
+              key={post.post_id}
+              post={post}
+              onVote={handleVote}
+              onJoin={handleJoin}
+              onDelete={handleDelete}
+              isJoined={isJoined(post.community.community_id)}
+            />
           ))}
           {hasMorePosts && <ShowMoreButton onClick={loadMorePosts} />}
         </>
@@ -204,7 +255,16 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   } else {
     feed = overviewItems.map((item) => {
       if (item.post) {
-        return <PostCard key={item.key} post={item.post} onVote={handleVote} onJoin={handleJoin} />
+        return (
+          <PostCard
+            key={item.key}
+            post={item.post}
+            onVote={handleVote}
+            onJoin={handleJoin}
+            onDelete={handleDelete}
+            isJoined={isJoined(item.post.community.community_id)}
+          />
+        )
       }
       return renderComment(item.comment)
     })

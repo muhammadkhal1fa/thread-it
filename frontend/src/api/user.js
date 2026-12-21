@@ -42,3 +42,77 @@ export async function fetchUserComments(userId, page) {
   if (!response.ok) throw new Error('Could not load comments')
   return response.json()
 }
+
+async function readJsonError(response, fallback) {
+  try {
+    const data = await response.json()
+    if (data && data.error) return data.error
+  } catch {
+    // keep fallback
+  }
+  return fallback
+}
+
+// updates any subset of { displayname, dob, email } and returns the updated user
+export async function updateUserProfile(userId, updates) {
+  const response = await fetch('/api/users/' + userId, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updates),
+  })
+  if (!response.ok) {
+    throw new Error(await readJsonError(response, 'Could not update settings'))
+  }
+  const data = await response.json()
+  return data.user
+}
+
+export async function changePassword(userId, currentPassword, newPassword) {
+  const response = await fetch('/api/users/' + userId + '/password', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+  if (!response.ok) {
+    throw new Error(await readJsonError(response, 'Could not update password'))
+  }
+  return response.json()
+}
+
+// uploads a new profile picture file (multipart field "pfp") and returns the updated user
+export async function uploadUserAvatar(userId, file) {
+  const formData = new FormData()
+  formData.append('pfp', file)
+
+  const response = await fetch('/api/users/' + userId + '/pfp', {
+    method: 'PUT',
+    body: formData,
+  })
+  if (!response.ok) {
+    throw new Error(await readJsonError(response, 'Could not upload profile picture'))
+  }
+  const data = await response.json()
+  return data.user
+}
+
+// removes the user's profile picture and returns the updated user
+export async function deleteUserAvatar(userId) {
+  const response = await fetch('/api/users/' + userId + '/pfp', {
+    method: 'DELETE',
+  })
+  if (!response.ok) {
+    throw new Error(await readJsonError(response, 'Could not reset profile picture'))
+  }
+  const data = await response.json()
+  return data.user
+}
+
+export async function deleteUserAccount(userId) {
+  const response = await fetch('/api/users/' + userId, {
+    method: 'DELETE',
+  })
+  if (!response.ok) {
+    throw new Error(await readJsonError(response, 'Could not delete account'))
+  }
+  return response.json()
+}
