@@ -1,6 +1,6 @@
 import './CommunityHeader.css'
 
-export default function CommunityHeader({ community, isJoined, onToggleJoin, onCreatePost }) {
+export default function CommunityHeader({ community, isJoined, onToggleJoin, onCreatePost, isOwner, onOpenSettings }) {
   return (
     <header className="community-header">
       <div className="community-banner">
@@ -35,6 +35,13 @@ export default function CommunityHeader({ community, isJoined, onToggleJoin, onC
         </div>
 
         <div className="community-actions">
+          {/* only the community's owner sees this */}
+          {isOwner && (
+            <button type="button" className="btn btn-primary" onClick={onOpenSettings}>
+              Settings
+            </button>
+          )}
+
           <button
             type="button"
             className="btn community-create-btn"
