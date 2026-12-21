@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import LeftNav from '../components/LeftNav.jsx'
 import { createCommunity, NOT_LOGGED_IN } from '../api/community.js'
+import { useJoinedCommunities } from '../joinedCommunities.js'
 import './CreateCommunityPage.css'
 
 // the database allows up to 100 characters for a name and 50 for a category
@@ -23,6 +24,7 @@ const VISIBILITY_OPTIONS = [
 
 export default function CreateCommunityPage({ currentUser, onOpenAuth }) {
   const navigate = useNavigate()
+  const { reloadJoined } = useJoinedCommunities() // shared list of joined communities (left nav, Join buttons)
   // every field keeps its text in state and its input shows that state (controlled inputs)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -49,6 +51,8 @@ export default function CreateCommunityPage({ currentUser, onOpenAuth }) {
         visibility,
       })
       // the backend makes the creator a member, so they can post there straight away
+      // reload the joined list first, so the new community shows as Joined and appears in the left nav
+      await reloadJoined()
       navigate('/t/' + encodeURIComponent(community.name))
     } catch (err) {
       if (err.code === NOT_LOGGED_IN) {

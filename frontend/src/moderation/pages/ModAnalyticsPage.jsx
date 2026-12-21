@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ActivityLineChart from '../components/ActivityLineChart.jsx'
 import AnalyticsKpiGrid from '../components/AnalyticsKpiGrid.jsx'
+import ModReportsPanel from '../components/ModReportsPanel.jsx'
 import TopicPieChart from '../components/TopicPieChart.jsx'
 import {
   fetchCommunityActivity,
@@ -34,6 +35,11 @@ function countInclusiveDays(startIso, endIso) {
 export default function ModAnalyticsPage({ onBackHome }) {
   const initialEnd = useMemo(() => getTodayUtcIso(), [])
   const initialStart = useMemo(() => shiftIsoDays(initialEnd, -29), [initialEnd])
+
+  const [activeSection, setActiveSection] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab')
+    return tab === 'reports' ? 'reports' : 'analytics'
+  })
 
   const [authRequired, setAuthRequired] = useState(false)
   const [loginEmail, setLoginEmail] = useState('')
@@ -265,9 +271,36 @@ export default function ModAnalyticsPage({ onBackHome }) {
               u/{moderatorUser.username} ({moderatorUser.role})
             </span>
           )}
+
+          {!authRequired && communities.length > 0 && (
+            <div className="mod-pill-group" role="tablist" aria-label="Moderation sections">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === 'analytics'}
+                className={
+                  activeSection === 'analytics' ? 'mod-pill-btn active-orange' : 'mod-pill-btn'
+                }
+                onClick={() => setActiveSection('analytics')}
+              >
+                Analytics
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === 'reports'}
+                className={
+                  activeSection === 'reports' ? 'mod-pill-btn active-orange' : 'mod-pill-btn'
+                }
+                onClick={() => setActiveSection('reports')}
+              >
+                Reports
+              </button>
+            </div>
+          )}
         </div>
 
-        {!authRequired && communities.length > 0 && (
+        {!authRequired && communities.length > 0 && activeSection === 'analytics' && (
           <div className="mod-topbar-right">
             <div className="mod-pill-group" role="group" aria-label="Timeframe presets">
               {[
@@ -355,6 +388,12 @@ export default function ModAnalyticsPage({ onBackHome }) {
           <h2>No moderated communities found</h2>
           <p>Your account does not currently moderate any communities.</p>
         </section>
+      ) : activeSection === 'reports' ? (
+        <ModReportsPanel
+          key={selectedCommunityId}
+          communityId={selectedCommunityId}
+          communityName={selectedCommunity?.name}
+        />
       ) : (
         <>
           {(dateRangeError || error) && (

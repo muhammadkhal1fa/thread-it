@@ -31,7 +31,9 @@ router.get('/:id', userController.getById);
 router.get('/:id/posts', userController.listPosts); // posts the user wrote
 router.get('/:id/comments', userController.listComments); // comments the user wrote
 router.patch('/:id', requireAuth, userController.update);
+router.put('/:id/password', requireAuth, userController.updatePassword);
 router.put('/:id/pfp', requireAuth, parsePfpUpload, userController.uploadAvatar);
 router.delete('/:id/pfp', requireAuth, userController.deleteAvatar);
+router.delete('/:id', requireAuth, userController.deleteAccount);
 
 module.exports = router;

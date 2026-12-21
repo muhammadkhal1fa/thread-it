@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 const userService = require('./user.service');
 const userStorage = require('./user.storage');
 const postService = require('../posts/post.service');
@@ -5,7 +6,8 @@ const commentService = require('../comments/comment.service');
 
 const PAGE_SIZE = 25;
 
-const PROFILE_FIELDS = ['displayname', 'dob'];
+const PROFILE_FIELDS = ['displayname', 'dob', 'email'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const AVATAR_FORMATS = [
   { extension: 'png', contentType: 'image/png', signature: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
@@ -98,6 +100,14 @@ const update = async (req, res) => {
     updates.dob = req.body.dob;
   }
 
+  if (req.body.email !== undefined) {
+    const trimmedEmail = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+    if (!trimmedEmail || trimmedEmail.length > 255 || !EMAIL_REGEX.test(trimmedEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address' });
+    }
+    updates.email = trimmedEmail;
+  }
+
   try {
     const profile = await userService.updateProfile(userId, updates);
     if (!profile) {
@@ -105,7 +115,93 @@ const update = async (req, res) => {
     }
     return res.status(200).json({ user: formatProfile(profile) });
   } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Email already taken' });
+    }
     console.error('Error updating user profile:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+const updatePassword = async (req, res) => {
+  const userId = parseUserId(req.params.id);
+  if (!userId) {
+    return res.status(400).json({ error: 'Invalid user ID' });
+  }
+  if (req.session.userId !== userId) {
+    return res.status(403).json({ error: 'You can only update your own password' });
+  }
+
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' || !newPassword) {
+    return res.status(400).json({ error: 'Current password and new password are required' });
+  }
+  if (newPassword.length < 8) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters' });
+  }
+
+  try {
+    const existingHash = await userService.getPasswordHash(userId);
+    if (!existingHash) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const matches = await bcrypt.compare(currentPassword, existingHash);
+    if (!matches) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+
+    const nextHash = await bcrypt.hash(newPassword, 10);
+    await userService.updatePasswordHash(userId, nextHash);
+    return res.status(200).json({ message: 'Password updated' });
+  } catch (err) {
+    console.error('Error updating password:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+const deleteAccount = async (req, res) => {
+  const userId = parseUserId(req.params.id);
+  if (!userId) {
+    return res.status(400).json({ error: 'Invalid user ID' });
+  }
+  if (req.session.userId !== userId) {
+    return res.status(403).json({ error: 'You can only delete your own account' });
+  }
+
+  try {
+    const deleted = await userService.deleteUser(userId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (deleted.pfp) {
+      try {
+        await userStorage.deleteAvatar(deleted.pfp);
+      } catch (err) {
+        console.error('Error deleting user avatar during account deletion:', err);
+      }
+    }
+
+    req.session.destroy((err) => {
+      if (err) {
+        console.error('Error destroying session after account deletion:', err);
+      }
+      res.clearCookie('connect.sid', { path: '/' });
+      return res.status(200).json({ message: 'Account deleted' });
+    });
+  } catch (err) {
+    if (err.code === '23503') {
+      if (err.constraint === 'communities_creator_id_fkey') {
+        return res.status(409).json({
+          error: 'Delete any communities you created before deleting your account',
+        });
+      }
+      return res.status(409).json({
+        error: 'Cannot delete account while moderation records reference it',
+      });
+    }
+    console.error('Error deleting account:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 };
@@ -257,10 +353,12 @@ const listComments = async (req, res) => {
 };
 
 module.exports = {
+  deleteAccount,
   deleteAvatar,
   getById,
   listComments,
   listPosts,
-  uploadAvatar,
   update,
+  updatePassword,
+  uploadAvatar,
 };

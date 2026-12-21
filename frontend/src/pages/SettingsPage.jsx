@@ -1,10 +1,29 @@
 import { useEffect, useState } from 'react'
+import {
+  changePassword,
+  deleteUserAccount,
+  deleteUserAvatar,
+  fetchUser,
+  updateUserProfile,
+  uploadUserAvatar,
+} from '../api/user.js'
+import { getUserIcon } from '../utils/format.js'
 import './SettingsPage.css'
 
 const TABS = [
   { id: 'account', label: 'Account' },
   { id: 'profile', label: 'Profile' },
 ]
+
+function toDateInputValue(dob) {
+  if (!dob) return ''
+  if (typeof dob === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dob)) {
+    return dob.slice(0, 10)
+  }
+  const parsed = new Date(dob)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return parsed.toISOString().slice(0, 10)
+}
 
 function formatBirthday(dateStr) {
   if (!dateStr) return 'Not set'
@@ -18,17 +37,22 @@ function formatBirthday(dateStr) {
   })
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({
+  currentUser,
+  authLoaded = true,
+  onOpenAuth,
+  onUserUpdated,
+  onAccountDeleted,
+}) {
   const [activeTab, setActiveTab] = useState('account')
 
-  // Account state
-  const [email, setEmail] = useState('user@thread-it.com')
+  // Profile & account state loaded from backend
+  const [email, setEmail] = useState('')
   const [birthday, setBirthday] = useState('')
-  const [accountDeleted, setAccountDeleted] = useState(false)
-
-  // Profile state
   const [displayName, setDisplayName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('/user-icon.png')
+  const [loadedUserId, setLoadedUserId] = useState(null)
+  const [loadError, setLoadError] = useState('')
 
   // Active edit modal: null | 'email' | 'password' | 'birthday' | 'delete' | 'displayName' | 'avatar'
   const [activeModal, setActiveModal] = useState(null)
@@ -41,22 +65,58 @@ export default function SettingsPage() {
   const [draftBirthday, setDraftBirthday] = useState('')
   const [draftDeleteConfirm, setDraftDeleteConfirm] = useState('')
   const [draftDisplayName, setDraftDisplayName] = useState('')
-  const [draftAvatarUrl, setDraftAvatarUrl] = useState('')
+  const [draftAvatarUrl, setDraftAvatarUrl] = useState('/user-icon.png')
+  const [draftAvatarFile, setDraftAvatarFile] = useState(null)
+  const [resetAvatar, setResetAvatar] = useState(false)
+
   const [modalError, setModalError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  const userId = currentUser?.user_id ?? null
+  const loadingProfile = Boolean(userId) && loadedUserId !== userId
+
+  useEffect(() => {
+    if (!userId) return
+
+    let cancelled = false
+
+    const loadProfile = async () => {
+      try {
+        const profile = await fetchUser(userId)
+        if (cancelled) return
+        setEmail(profile.email || '')
+        setBirthday(toDateInputValue(profile.dob))
+        setDisplayName(profile.displayname || '')
+        setAvatarUrl(getUserIcon(profile.pfp))
+        setLoadError('')
+      } catch (err) {
+        if (cancelled) return
+        console.error(err)
+        setLoadError('Could not load your settings. Please try refreshing.')
+      } finally {
+        if (!cancelled) setLoadedUserId(userId)
+      }
+    }
+
+    loadProfile()
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
 
   useEffect(() => {
     if (!activeModal) return
 
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isSaving) {
         setActiveModal(null)
       }
     }
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [activeModal])
+  }, [activeModal, isSaving])
 
   const openModal = (modalName) => {
     setModalError('')
@@ -76,30 +136,55 @@ export default function SettingsPage() {
       setDraftDisplayName(displayName)
     } else if (modalName === 'avatar') {
       setDraftAvatarUrl(avatarUrl)
+      setDraftAvatarFile(null)
+      setResetAvatar(false)
     }
 
     setActiveModal(modalName)
   }
 
   const closeModal = () => {
+    if (isSaving) return
     setActiveModal(null)
     setModalError('')
   }
 
-  const handleSaveEmail = (event) => {
+  const syncUpdatedUser = (updatedUser) => {
+    setEmail(updatedUser.email || '')
+    setBirthday(toDateInputValue(updatedUser.dob))
+    setDisplayName(updatedUser.displayname || '')
+    setAvatarUrl(getUserIcon(updatedUser.pfp))
+    if (onUserUpdated) onUserUpdated(updatedUser)
+  }
+
+  const handleSaveEmail = async (event) => {
     event.preventDefault()
+    if (!userId || isSaving) return
+
     const trimmed = draftEmail.trim()
     if (!trimmed || !trimmed.includes('@')) {
       setModalError('Please enter a valid email address.')
       return
     }
-    setEmail(trimmed)
-    setStatusMessage('Email address updated.')
-    closeModal()
+
+    setIsSaving(true)
+    setModalError('')
+    try {
+      const updated = await updateUserProfile(userId, { email: trimmed })
+      syncUpdatedUser(updated)
+      setStatusMessage('Email address updated.')
+      setActiveModal(null)
+    } catch (err) {
+      setModalError(err.message)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  const handleSavePassword = (event) => {
+  const handleSavePassword = async (event) => {
     event.preventDefault()
+    if (!userId || isSaving) return
+
     if (!draftCurrentPassword || !draftNewPassword) {
       setModalError('Please fill in all password fields.')
       return
@@ -112,38 +197,89 @@ export default function SettingsPage() {
       setModalError('New passwords do not match.')
       return
     }
-    setStatusMessage('Password updated.')
-    closeModal()
+
+    setIsSaving(true)
+    setModalError('')
+    try {
+      await changePassword(userId, draftCurrentPassword, draftNewPassword)
+      setStatusMessage('Password updated.')
+      setActiveModal(null)
+    } catch (err) {
+      setModalError(err.message)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  const handleSaveBirthday = (event) => {
+  const handleSaveBirthday = async (event) => {
     event.preventDefault()
-    setBirthday(draftBirthday)
-    setStatusMessage('Birthday updated.')
-    closeModal()
+    if (!userId || isSaving) return
+
+    setIsSaving(true)
+    setModalError('')
+    try {
+      const updated = await updateUserProfile(userId, { dob: draftBirthday || null })
+      syncUpdatedUser(updated)
+      setStatusMessage('Birthday updated.')
+      setActiveModal(null)
+    } catch (err) {
+      setModalError(err.message)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  const handleDeleteAccount = (event) => {
+  const handleDeleteAccount = async (event) => {
     event.preventDefault()
+    if (!userId || isSaving) return
+
     if (draftDeleteConfirm.trim().toUpperCase() !== 'DELETE') {
       setModalError('Type DELETE to confirm account deletion.')
       return
     }
-    setAccountDeleted(true)
-    setStatusMessage('Account deletion requested.')
-    closeModal()
+
+    setIsSaving(true)
+    setModalError('')
+    try {
+      await deleteUserAccount(userId)
+      setActiveModal(null)
+      if (onAccountDeleted) onAccountDeleted()
+    } catch (err) {
+      setModalError(err.message)
+      setIsSaving(false)
+    }
   }
 
-  const handleSaveDisplayName = (event) => {
+  const handleSaveDisplayName = async (event) => {
     event.preventDefault()
-    setDisplayName(draftDisplayName.trim())
-    setStatusMessage('Display name updated.')
-    closeModal()
+    if (!userId || isSaving) return
+
+    const trimmed = draftDisplayName.trim()
+    if (!trimmed) {
+      setModalError('Display name cannot be empty.')
+      return
+    }
+
+    setIsSaving(true)
+    setModalError('')
+    try {
+      const updated = await updateUserProfile(userId, { displayname: trimmed })
+      syncUpdatedUser(updated)
+      setStatusMessage('Display name updated.')
+      setActiveModal(null)
+    } catch (err) {
+      setModalError(err.message)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const handleAvatarFileChange = (event) => {
     const file = event.target.files?.[0]
     if (!file) return
+    setModalError('')
+    setDraftAvatarFile(file)
+    setResetAvatar(false)
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -153,11 +289,64 @@ export default function SettingsPage() {
     reader.readAsDataURL(file)
   }
 
-  const handleSaveAvatar = (event) => {
+  const handleSaveAvatar = async (event) => {
     event.preventDefault()
-    setAvatarUrl(draftAvatarUrl || '/user-icon.png')
-    setStatusMessage('Profile picture updated.')
-    closeModal()
+    if (!userId || isSaving) return
+
+    if (!draftAvatarFile && !resetAvatar) {
+      setActiveModal(null)
+      return
+    }
+
+    setIsSaving(true)
+    setModalError('')
+    try {
+      const updated = draftAvatarFile
+        ? await uploadUserAvatar(userId, draftAvatarFile)
+        : await deleteUserAvatar(userId)
+      syncUpdatedUser(updated)
+      setStatusMessage(draftAvatarFile ? 'Profile picture updated.' : 'Profile picture reset to default.')
+      setActiveModal(null)
+    } catch (err) {
+      setModalError(err.message)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  if (!authLoaded || (userId && loadingProfile && !email)) {
+    return (
+      <main className="settings-page">
+        <div className="settings-container">
+          <h1 className="settings-title">Settings</h1>
+          <div className="settings-empty">
+            <p>Loading your settings...</p>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  if (!currentUser) {
+    return (
+      <main className="settings-page">
+        <div className="settings-container">
+          <h1 className="settings-title">Settings</h1>
+          <div className="settings-empty">
+            <p>Log in to manage your account and profile settings.</p>
+            {onOpenAuth && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onOpenAuth('login')}
+              >
+                Log In
+              </button>
+            )}
+          </div>
+        </div>
+      </main>
+    )
   }
 
   return (
@@ -186,6 +375,12 @@ export default function SettingsPage() {
           })}
         </div>
 
+        {loadError && (
+          <p className="settings-modal-error" role="alert">
+            {loadError}
+          </p>
+        )}
+
         {statusMessage && (
           <div className="settings-toast" role="status">
             {statusMessage}
@@ -209,7 +404,7 @@ export default function SettingsPage() {
                   </span>
                 </div>
                 <div className="settings-row-action">
-                  <span className="settings-row-value">{email}</span>
+                  <span className="settings-row-value">{email || 'Not set'}</span>
                   <span className="settings-row-chevron" aria-hidden="true">
                     <ChevronRightIcon />
                   </span>
@@ -262,14 +457,11 @@ export default function SettingsPage() {
                 type="button"
                 className="settings-row settings-row-danger"
                 onClick={() => openModal('delete')}
-                disabled={accountDeleted}
               >
                 <div className="settings-row-info">
                   <span className="settings-row-label">Delete account</span>
                   <span className="settings-row-description">
-                    {accountDeleted
-                      ? 'Your account is scheduled for deletion'
-                      : 'Permanently delete your account and remove your profile'}
+                    Permanently delete your account and remove your profile
                   </span>
                 </div>
                 <div className="settings-row-action">
@@ -316,7 +508,7 @@ export default function SettingsPage() {
                 <div className="settings-row-info">
                   <span className="settings-row-label">Change profile picture</span>
                   <span className="settings-row-description">
-                    Edit your avatar or upload an image
+                    Upload a PNG, JPEG, GIF, or WebP image (up to 5 MB)
                   </span>
                 </div>
                 <div className="settings-row-action">
@@ -356,6 +548,7 @@ export default function SettingsPage() {
                 type="button"
                 className="settings-modal-close"
                 onClick={closeModal}
+                disabled={isSaving}
                 aria-label="Close"
               >
                 ✕
@@ -376,11 +569,11 @@ export default function SettingsPage() {
                 </label>
                 {modalError && <p className="settings-modal-error">{modalError}</p>}
                 <div className="settings-modal-actions">
-                  <button type="button" className="btn btn-grey" onClick={closeModal}>
+                  <button type="button" className="btn btn-grey" onClick={closeModal} disabled={isSaving}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary">
-                    Save
+                  <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save'}
                   </button>
                 </div>
               </form>
@@ -415,11 +608,11 @@ export default function SettingsPage() {
                 </label>
                 {modalError && <p className="settings-modal-error">{modalError}</p>}
                 <div className="settings-modal-actions">
-                  <button type="button" className="btn btn-grey" onClick={closeModal}>
+                  <button type="button" className="btn btn-grey" onClick={closeModal} disabled={isSaving}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary">
-                    Save
+                  <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save'}
                   </button>
                 </div>
               </form>
@@ -438,11 +631,11 @@ export default function SettingsPage() {
                 </label>
                 {modalError && <p className="settings-modal-error">{modalError}</p>}
                 <div className="settings-modal-actions">
-                  <button type="button" className="btn btn-grey" onClick={closeModal}>
+                  <button type="button" className="btn btn-grey" onClick={closeModal} disabled={isSaving}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary">
-                    Save
+                  <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save'}
                   </button>
                 </div>
               </form>
@@ -466,11 +659,11 @@ export default function SettingsPage() {
                 </label>
                 {modalError && <p className="settings-modal-error">{modalError}</p>}
                 <div className="settings-modal-actions">
-                  <button type="button" className="btn btn-grey" onClick={closeModal}>
+                  <button type="button" className="btn btn-grey" onClick={closeModal} disabled={isSaving}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-danger">
-                    Delete
+                  <button type="submit" className="btn btn-danger" disabled={isSaving}>
+                    {isSaving ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
               </form>
@@ -485,22 +678,23 @@ export default function SettingsPage() {
                   <span>Display name</span>
                   <input
                     type="text"
-                    maxLength={30}
+                    maxLength={100}
                     value={draftDisplayName}
                     onChange={(e) => setDraftDisplayName(e.target.value)}
                     placeholder="Display name"
                     autoFocus
                   />
                   <span className="settings-field-counter">
-                    {30 - draftDisplayName.length} characters remaining
+                    {100 - draftDisplayName.length} characters remaining
                   </span>
                 </label>
+                {modalError && <p className="settings-modal-error">{modalError}</p>}
                 <div className="settings-modal-actions">
-                  <button type="button" className="btn btn-grey" onClick={closeModal}>
+                  <button type="button" className="btn btn-grey" onClick={closeModal} disabled={isSaving}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary">
-                    Save
+                  <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save'}
                   </button>
                 </div>
               </form>
@@ -519,7 +713,7 @@ export default function SettingsPage() {
                       Upload Image
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/gif,image/webp"
                         onChange={handleAvatarFileChange}
                         hidden
                       />
@@ -527,18 +721,24 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       className="settings-reset-link"
-                      onClick={() => setDraftAvatarUrl('/user-icon.png')}
+                      onClick={() => {
+                        setDraftAvatarFile(null)
+                        setResetAvatar(true)
+                        setDraftAvatarUrl('/user-icon.png')
+                        setModalError('')
+                      }}
                     >
                       Reset to default
                     </button>
                   </div>
                 </div>
+                {modalError && <p className="settings-modal-error">{modalError}</p>}
                 <div className="settings-modal-actions">
-                  <button type="button" className="btn btn-grey" onClick={closeModal}>
+                  <button type="button" className="btn btn-grey" onClick={closeModal} disabled={isSaving}>
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary">
-                    Save
+                  <button type="submit" className="btn btn-primary" disabled={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save'}
                   </button>
                 </div>
               </form>

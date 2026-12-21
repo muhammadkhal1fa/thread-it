@@ -73,8 +73,70 @@
 .post-detail-meta {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
   line-height: 16px;
+}
+
+.post-detail-more-wrapper {
+  position: relative;
+  margin-left: auto;
+}
+
+.post-detail-more {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.post-detail-more:hover,
+.post-detail-more.open {
+  background: var(--grey);
+  color: var(--text-strong);
+}
+
+.post-detail-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 25;
+  min-width: 152px;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.post-detail-more-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.post-detail-more-item:hover {
+  background: var(--hover);
+}
+
+.post-detail-more-item.report:hover {
+  color: var(--orange);
 }
 
 .post-detail-community {
@@ -187,4 +249,76 @@
   margin: 0;
   color: var(--red);
   font-size: 13px;
+}
+
+/* ---------- editing / deleting your own post ---------- */
+
+/* Edit and Delete, the same pill look as Share */
+.post-detail-owner-button {
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.post-detail-owner-button:hover {
+  background: var(--pill-hover);
+}
+
+.post-detail-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* the tags in the edit box, same look as on the create post page */
+.post-detail-edit-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.post-detail-edit-tag {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--grey);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.post-detail-edit-tag:hover {
+  background: var(--border);
+}
+
+.post-detail-edit-tag.chosen {
+  border-color: var(--black);
+  background: var(--black);
+  color: var(--white);
+}
+
+.post-detail-edit textarea {
+  min-height: 140px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  outline: none;
+  resize: vertical;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.post-detail-edit textarea:focus {
+  border-color: var(--text-strong);
+}
+
+.post-detail-edit-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

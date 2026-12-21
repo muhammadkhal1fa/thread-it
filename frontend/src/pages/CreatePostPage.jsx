@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import LeftNav from '../components/LeftNav.jsx'
-import { fetchJoinedCommunities, NOT_LOGGED_IN } from '../api/community.js'
+import { NOT_LOGGED_IN } from '../api/community.js'
+import { useJoinedCommunities } from '../joinedCommunities.js'
 import { createPost, uploadPostMedia, TAG_VALUES } from '../api/post.js'
 import './CreatePostPage.css'
 
@@ -9,9 +11,12 @@ const TITLE_MAX_LENGTH = 300
 const MAX_MEDIA = 10
 
 export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
-  // the communities the user is a member of
-  const [communities, setCommunities] = useState([])
-  const [community, setCommunity] = useState(null)
+  // the communities the user is a member of (shared list, see joinedCommunities.js)
+  const communities = useJoinedCommunities().joinedCommunities
+  // the community picked in the menu, null until the user picks one
+  const [pickedCommunity, setPickedCommunity] = useState(null)
+  // a community page's Create Post button opens this page with state { communityId }
+  const { state } = useLocation()
   const [isCommunityMenuOpen, setIsCommunityMenuOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -30,19 +35,15 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
   const imageInputRef = useRef(null)
   const videoInputRef = useRef(null)
 
-  // load the communities the user joined (again whenever a different user logs in)
-  useEffect(() => {
-    if (!currentUser) return
-
-    const loadCommunities = async () => {
-      try {
-        setCommunities(await fetchJoinedCommunities())
-      } catch (err) {
-        console.error(err)
-      }
+  // the community to post in: the one picked in the menu,
+  // otherwise the one whose page the user came from (if they are a member of it)
+  let community = pickedCommunity
+  if (community === null && state && state.communityId) {
+    const fromPage = communities.find((item) => item.community_id === state.communityId)
+    if (fromPage) {
+      community = fromPage
     }
-    loadCommunities()
-  }, [currentUser])
+  }
 
   // while the community menu is open, close it when the user clicks anywhere outside it
   useEffect(() => {
@@ -165,7 +166,7 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
           type="button"
           className={className}
           onClick={() => {
-            setCommunity(item)
+            setPickedCommunity(item)
             setIsCommunityMenuOpen(false)
           }}
         >

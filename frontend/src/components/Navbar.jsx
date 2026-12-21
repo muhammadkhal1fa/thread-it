@@ -60,15 +60,17 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
       <SearchBar />
       
       <nav className="navbar-actions">
-        <NavLink
-          to="/mod/analytics"
-          className={({ isActive }) => (isActive ? 'btn btn-mod active' : 'btn btn-mod')}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
-          </svg>
-          <span>Mod Insights</span>
-        </NavLink>
+        {currentUser && (
+          <NavLink
+            to="/mod/analytics"
+            className={({ isActive }) => (isActive ? 'btn btn-mod active' : 'btn btn-mod')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
+            </svg>
+            <span>Mod Insights</span>
+          </NavLink>
+        )}
         {currentUser && (
           <NavLink
             to="/chat"
@@ -98,9 +100,9 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
           </>
         )}
 
-        <div className="navbar-more-wrapper" ref={menuRef}>
-          {/* logged in users open the menu from their profile picture, everyone else from the dots */}
-          {currentUser ? (
+        {/* only logged in users get the menu (every option in it needs an account), opened from their profile picture */}
+        {currentUser && (
+          <div className="navbar-more-wrapper" ref={menuRef}>
             <button
               type="button"
               className={isMenuOpen ? 'navbar-avatar open' : 'navbar-avatar'}
@@ -108,20 +110,10 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
             >
               <img src={avatarUrl} alt={currentUser.username} />
             </button>
-          ) : (
-            <button
-              type="button"
-              className={isMenuOpen ? 'navbar-more open' : 'navbar-more'}
-              onClick={() => setIsMenuOpen((prev) => !prev)}
-            >
-              •••
-            </button>
-          )}
 
-          {/* drop down menu is shown only when menu is open*/}
-          {isMenuOpen && (
-            <div className="navbar-more-menu" role="menu">
-              {currentUser && (
+            {/* drop down menu is shown only when menu is open*/}
+            {isMenuOpen && (
+              <div className="navbar-more-menu" role="menu">
                 <button
                   type="button"
                   className="navbar-more-item"
@@ -138,57 +130,57 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
                     </span>
                   </span>
                 </button>
-              )}
-              <button
-                type="button"
-                className="navbar-more-item"
-                role="menuitem"
-                onClick={() => {
-                  setIsMenuOpen(false)
-                  navigate('/settings')
-                }}
-              >
-                <span className="navbar-more-item-content">
-                  <SettingsIcon />
-                  <span>Settings</span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="navbar-more-item"
-                onClick={() => setIsDarkMode((prev) => !prev)}
-              >
-                <span className="navbar-more-item-content">
-                  <MoonIcon />
-                  <span>Display Mode</span>
-                </span>
-                <span
-                  className={isDarkMode ? 'navbar-more-toggle on' : 'navbar-more-toggle'}
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false)
+                    navigate('/settings')
+                  }}
                 >
-                  <span className="navbar-more-toggle-knob" />
-                </span>
-              </button>
+                  <span className="navbar-more-item-content">
+                    <SettingsIcon />
+                    <span>Settings</span>
+                  </span>
+                </button>
 
-              <hr className="navbar-more-divider" />
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  onClick={() => setIsDarkMode((prev) => !prev)}
+                >
+                  <span className="navbar-more-item-content">
+                    <MoonIcon />
+                    <span>Display Mode</span>
+                  </span>
+                  <span
+                    className={isDarkMode ? 'navbar-more-toggle on' : 'navbar-more-toggle'}
+                  >
+                    <span className="navbar-more-toggle-knob" />
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                className="navbar-more-item"
-                role="menuitem"
-                onClick={() => {
-                  setIsMenuOpen(false)
-                  if (onLogOut) onLogOut()
-                }}
-              >
-                <span className="navbar-more-item-content">
-                  <LogOutIcon />
-                  <span>Log Out</span>
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
+                <hr className="navbar-more-divider" />
+
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false)
+                    if (onLogOut) onLogOut()
+                  }}
+                >
+                  <span className="navbar-more-item-content">
+                    <LogOutIcon />
+                    <span>Log Out</span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </nav>
     </header>
   )
