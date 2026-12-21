@@ -8,6 +8,7 @@ import {
   RulesSection,
 } from '../components/CommunitySettingsSections.jsx'
 import { fetchCommunity, findCommunityByName, NOT_LOGGED_IN, updateCommunity } from '../api/community.js'
+import { useCommunityRole } from '../communityRole.js'
 import './CreateCommunityPage.css' // same form look as "Create a community"
 import './CommunitySettingsPage.css'
 
@@ -28,12 +29,13 @@ const VISIBILITY_OPTIONS = [
   },
 ]
 
-// the tabs of the page; join requests only exist for private communities
+// the tabs of the page; join requests only exist for private communities,
+// moderators don't get the owner-only tabs (the backend refuses those requests from them anyway)
 const TABS = [
   { id: 'general', label: 'General' },
-  { id: 'appearance', label: 'Appearance' },
+  { id: 'appearance', label: 'Appearance', ownerOnly: true },
   { id: 'rules', label: 'Rules' },
-  { id: 'moderators', label: 'Moderators' },
+  { id: 'moderators', label: 'Moderators', ownerOnly: true },
   { id: 'requests', label: 'Join requests', privateOnly: true },
 ]
 
@@ -47,13 +49,14 @@ function toForm(community) {
   }
 }
 
-// only the fields the owner actually changed, in the shape the backend wants (empty text becomes null)
-function changedFields(saved, form) {
+// only the fields that actually changed, in the shape the backend wants (empty text becomes null)
+// a moderator may not change the name or visibility, so those are never sent for them
+function changedFields(saved, form, isOwner) {
   const changes = {}
-  if (form.name.trim() !== saved.name) changes.name = form.name.trim()
+  if (isOwner && form.name.trim() !== saved.name) changes.name = form.name.trim()
   if (form.description.trim() !== saved.description) changes.description = form.description.trim() || null
   if (form.category.trim() !== saved.category) changes.category = form.category.trim() || null
-  if (form.visibility !== saved.visibility) changes.visibility = form.visibility
+  if (isOwner && form.visibility !== saved.visibility) changes.visibility = form.visibility
   return changes
 }
 
@@ -69,6 +72,9 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [activeTab, setActiveTab] = useState('general')
+  // 'owner', 'moderator' or null; roleLoading while the moderator list is still being fetched
+  const [role, roleLoading] = useCommunityRole(community, currentUser)
+  const isOwner = role === 'owner'
 
   // find the community by its name in the URL, then load all of its fields
   useEffect(() => {
@@ -115,7 +121,7 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
   const handleSubmit = async (event) => {
     event.preventDefault() // a <form> reloads the page by default, this stops it
 
-    const changes = changedFields(saved, form)
+    const changes = changedFields(saved, form, isOwner)
     if (Object.keys(changes).length === 0) {
       setMessage('Nothing to save')
       return
@@ -145,7 +151,7 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
     }
   }
 
-  // everything except the form: loading, missing, logged out, not the owner
+  // everything except the form: loading, missing, logged out, not the owner or a moderator
   let notice = null
   if (status === 'loading') {
     notice = <p className="create-community-intro">Loading…</p>
@@ -163,12 +169,22 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
         to edit this community.
       </p>
     )
-  } else if (currentUser.user_id !== community.creator_id) {
-    notice = <p className="create-community-notice">Only the owner of this community can change its settings.</p>
+  } else if (roleLoading) {
+    notice = <p className="create-community-intro">Loading…</p>
+  } else if (role === null) {
+    notice = (
+      <p className="create-community-notice">Only the owner and moderators of this community can change its settings.</p>
+    )
   }
 
+  const visibleTabs = TABS.filter(
+    (tab) => (!tab.privateOnly || saved?.visibility === 'private') && (!tab.ownerOnly || isOwner),
+  )
+  // a tab that isn't allowed (e.g. after a role change) falls back to General
+  const currentTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : 'general'
+
   const backName = community ? community.name : communityName
-  const hasChanges = form !== null && Object.keys(changedFields(saved, form)).length > 0
+  const hasChanges = form !== null && Object.keys(changedFields(saved, form, isOwner)).length > 0
   const canSave = form !== null && form.name.trim() !== '' && hasChanges && !isSaving
 
   return (
@@ -187,13 +203,13 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
 
         {notice === null && (
           <div className="settings-tabs" role="tablist">
-            {TABS.filter((tab) => !tab.privateOnly || saved.visibility === 'private').map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
-                aria-selected={activeTab === tab.id}
-                className={activeTab === tab.id ? 'settings-tab active' : 'settings-tab'}
+                aria-selected={currentTab === tab.id}
+                className={currentTab === tab.id ? 'settings-tab active' : 'settings-tab'}
                 onClick={() => setActiveTab(tab.id)}
               >
                 {tab.label}
@@ -202,18 +218,18 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
           </div>
         )}
 
-        {notice === null && activeTab === 'appearance' && (
+        {notice === null && currentTab === 'appearance' && (
           <AppearanceSection community={community} onCommunityChange={setCommunity} onOpenAuth={onOpenAuth} />
         )}
-        {notice === null && activeTab === 'rules' && <RulesSection community={community} onOpenAuth={onOpenAuth} />}
-        {notice === null && activeTab === 'moderators' && (
+        {notice === null && currentTab === 'rules' && <RulesSection community={community} onOpenAuth={onOpenAuth} />}
+        {notice === null && currentTab === 'moderators' && (
           <ModeratorsSection community={community} onOpenAuth={onOpenAuth} />
         )}
-        {notice === null && activeTab === 'requests' && saved.visibility === 'private' && (
+        {notice === null && currentTab === 'requests' && (
           <JoinRequestsSection community={community} onOpenAuth={onOpenAuth} />
         )}
 
-        {notice === null && activeTab === 'general' && (
+        {notice === null && currentTab === 'general' && (
           <form onSubmit={handleSubmit}>
             <label className="create-community-field">
               <span className="create-community-label">
@@ -226,6 +242,7 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
                   value={form.name}
                   maxLength={NAME_MAX_LENGTH}
                   onChange={(e) => updateField('name', e.target.value)}
+                  disabled={!isOwner}
                 />
               </span>
             </label>
@@ -255,7 +272,11 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
             </label>
 
             {/* radio buttons with the same name: only one can be picked at a time */}
-            <fieldset className="create-community-visibility">
+            {!isOwner && (
+              <p className="community-settings-locked">Only the owner can change the name and who can see the community.</p>
+            )}
+
+            <fieldset className="create-community-visibility" disabled={!isOwner}>
               <legend className="create-community-legend">Who can see it?</legend>
               {VISIBILITY_OPTIONS.map((option) => {
                 const isChosen = form.visibility === option.value

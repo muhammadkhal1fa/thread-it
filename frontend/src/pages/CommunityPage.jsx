@@ -19,6 +19,7 @@ import {
 } from '../api/community.js'
 import { deletePost, votePost } from '../api/post.js'
 import { useJoinedCommunities } from '../joinedCommunities.js'
+import { useCommunityRole } from '../communityRole.js'
 import './CommunityPage.css'
 
 export default function CommunityPage({ communityName, currentUser, onOpenAuth }) {
@@ -28,6 +29,11 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
   const [community, setCommunity] = useState(null)
   const [communityStatus, setCommunityStatus] = useState('loading')
   const [communityError, setCommunityError] = useState('')
+  // the owner and moderators see the Settings button
+  const [viewerRole] = useCommunityRole(
+    community ? { community_id: communityId, creator_id: community.creator_id } : null,
+    currentUser,
+  )
   const [rulesError, setRulesError] = useState('')
   const [apiPosts, setApiPosts] = useState([])
   const [postError, setPostError] = useState('')
@@ -52,7 +58,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
       setJoinRequested(Boolean(backendCommunity.join_requested))
       setCommunity({
         name: backendCommunity.name,
-        creator_id: backendCommunity.creator_id, // the owner, only they see the Settings button
+        creator_id: backendCommunity.creator_id, // the owner (they and moderators see the Settings button)
         banner: backendCommunity.banner_image,
         pfp: backendCommunity.image,
         created_at: backendCommunity.created_at,
@@ -225,7 +231,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
             isRequested={joinRequested}
             onToggleJoin={handleToggleJoin}
             onCreatePost={openCreatePost}
-            isOwner={Boolean(currentUser) && currentUser.user_id === community.creator_id}
+            canManage={viewerRole !== null}
             onOpenSettings={() => navigate('/t/' + encodeURIComponent(community.name) + '/settings')}
           />
 

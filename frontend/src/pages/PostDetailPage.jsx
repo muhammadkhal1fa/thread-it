@@ -118,6 +118,9 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const [commentsError, setCommentsError] = useState('')
   // the backend says if the user moderates this community (then they can delete any comment)
   const [canModerate, setCanModerate] = useState(false)
+  // a moderator removing someone else's post: the in-page "are you sure" box, and true while it is sent
+  const [isConfirmingRemove, setIsConfirmingRemove] = useState(false)
+  const [isRemoving, setIsRemoving] = useState(false)
 
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -416,6 +419,23 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
     }
   }
 
+  // a moderator removes someone else's post: the backend hides it (is_removed) instead of deleting it
+  const handleRemovePost = async () => {
+    setIsRemoving(true)
+    try {
+      await deletePost(post.post_id)
+      navigate('/t/' + encodeURIComponent(post.community.name))
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setPostError(err.message)
+      }
+      setIsRemoving(false)
+      setIsConfirmingRemove(false)
+    }
+  }
+
   // saves the new text of your own comment, returns true when it worked
   const handleEditComment = async (commentId, text) => {
     try {
@@ -684,7 +704,31 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                   </button>
                 </>
               )}
+
+              {/* moderators of this community can remove other people's posts (can_moderate comes with the comments) */}
+              {canModerate && !post.can_edit && !isConfirmingRemove && (
+                <button type="button" className="post-detail-owner-button" onClick={() => setIsConfirmingRemove(true)}>
+                  Remove post
+                </button>
+              )}
             </div>
+
+            {isConfirmingRemove && (
+              <div className="post-detail-remove-confirm" role="alertdialog" aria-label="Remove this post?">
+                <span>Remove this post? It will be hidden from the community.</span>
+                <button
+                  type="button"
+                  className="btn btn-grey"
+                  onClick={() => setIsConfirmingRemove(false)}
+                  disabled={isRemoving}
+                >
+                  Cancel
+                </button>
+                <button type="button" className="btn btn-primary" onClick={handleRemovePost} disabled={isRemoving}>
+                  {isRemoving ? 'Removing…' : 'Remove'}
+                </button>
+              </div>
+            )}
 
             <PostSummaryDrawer
               open={summarizable && summary.open}
