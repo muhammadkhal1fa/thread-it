@@ -140,16 +140,24 @@ a.comment-author:hover {
   font-weight: 600;
 }
 
-.comment-reply {
+.comment-reply,
+.comment-edit,
+.comment-delete {
   gap: 6px;
   height: 32px;
   padding: 0 10px;
   border-radius: 999px;
 }
 
-.comment-reply:hover {
+.comment-reply:hover,
+.comment-edit:hover {
   background: var(--hover);
   color: var(--text-strong);
+}
+
+.comment-delete:hover {
+  background: var(--hover);
+  color: var(--red);
 }
 
 /* up arrow, score, down arrow */

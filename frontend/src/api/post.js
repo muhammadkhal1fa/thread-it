@@ -79,6 +79,39 @@ export async function createComment(postId, body, parentId) {
   return data
 }
 
+// returns { post_id, comment_id, body, updated_at }
+export async function editComment(postId, commentId, body) {
+  const response = await fetch(`/api/posts/${postId}/comments/${commentId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body }),
+  })
+  if (response.status === 401) throw notLoggedInError()
+
+  const data = await response.json()
+  if (!response.ok) {
+    let message = 'Could not edit the comment'
+    if (data && data.error) message = data.error
+    throw new Error(message)
+  }
+  return data
+}
+
+// 204
+export async function deleteComment(postId, commentId) {
+  const response = await fetch(`/api/posts/${postId}/comments/${commentId}`, {
+    method: 'DELETE',
+  })
+  if (response.status === 401) throw notLoggedInError()
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    let message = 'Could not delete the comment'
+    if (data && data.error) message = data.error
+    throw new Error(message)
+  }
+}
+
 // creates a post and returns it. image and video are URLs, or '' for none.
 // throws an Error with code NOT_LOGGED_IN on 401, otherwise with the backend's message.
 export async function createPost({ communityId, title, body, tag, image, video }) {
