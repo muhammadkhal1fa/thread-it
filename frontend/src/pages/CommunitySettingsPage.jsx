@@ -4,6 +4,7 @@ import LeftNav from '../components/LeftNav.jsx'
 import {
   AppearanceSection,
   JoinRequestsSection,
+  MembersSection,
   ModeratorsSection,
   RulesSection,
 } from '../components/CommunitySettingsSections.jsx'
@@ -35,6 +36,7 @@ const TABS = [
   { id: 'general', label: 'General' },
   { id: 'appearance', label: 'Appearance', ownerOnly: true },
   { id: 'rules', label: 'Rules' },
+  { id: 'members', label: 'Members' },
   { id: 'moderators', label: 'Moderators', ownerOnly: true },
   { id: 'requests', label: 'Join requests', privateOnly: true },
 ]
@@ -222,6 +224,7 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
           <AppearanceSection community={community} onCommunityChange={setCommunity} onOpenAuth={onOpenAuth} />
         )}
         {notice === null && currentTab === 'rules' && <RulesSection community={community} onOpenAuth={onOpenAuth} />}
+        {notice === null && currentTab === 'members' && <MembersSection community={community} />}
         {notice === null && currentTab === 'moderators' && (
           <ModeratorsSection community={community} onOpenAuth={onOpenAuth} />
         )}

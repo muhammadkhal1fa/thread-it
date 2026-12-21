@@ -458,6 +458,21 @@ const getModeratedCommunity = async (req, res) => {
   return community;
 };
 
+// GET /communities/:id/members   (owner/moderators)
+// -> { owner_id, members: [{ user_id, username, displayname, role, joined_at }] }
+const listMembers = async (req, res) => {
+  try {
+    const community = await getModeratedCommunity(req, res);
+    if (!community) return;
+
+    const members = await communityService.listMembers(community.community_id);
+    return res.status(200).json({ owner_id: community.creator_id, members });
+  } catch (err) {
+    console.error('Error listing members:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 // GET /communities/:id/requests   (owner/moderators)
 const listJoinRequests = async (req, res) => {
   try {
@@ -652,6 +667,7 @@ module.exports = {
   listModerators,
   addModerator,
   removeModerator,
+  listMembers,
   listJoinRequests,
   approveJoinRequest,
   rejectJoinRequest,
