@@ -88,8 +88,6 @@ CREATE TABLE posts (
     tag SMALLINT NOT NULL DEFAULT 0
         CONSTRAINT posts_tag_mask_check CHECK (tag >= 0 AND tag <= 7),
     body TEXT,
-    image TEXT,
-    video TEXT,
     upvotes INT NOT NULL DEFAULT 0,
     downvotes INT NOT NULL DEFAULT 0,
     is_removed BOOLEAN NOT NULL DEFAULT FALSE,
