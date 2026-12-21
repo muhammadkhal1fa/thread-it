@@ -98,9 +98,9 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
           </>
         )}
 
-        <div className="navbar-more-wrapper" ref={menuRef}>
-          {/* logged in users open the menu from their profile picture, everyone else from the dots */}
-          {currentUser ? (
+        {/* only logged in users get the menu (every option in it needs an account), opened from their profile picture */}
+        {currentUser && (
+          <div className="navbar-more-wrapper" ref={menuRef}>
             <button
               type="button"
               className={isMenuOpen ? 'navbar-avatar open' : 'navbar-avatar'}
@@ -108,20 +108,10 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
             >
               <img src={avatarUrl} alt={currentUser.username} />
             </button>
-          ) : (
-            <button
-              type="button"
-              className={isMenuOpen ? 'navbar-more open' : 'navbar-more'}
-              onClick={() => setIsMenuOpen((prev) => !prev)}
-            >
-              •••
-            </button>
-          )}
 
-          {/* drop down menu is shown only when menu is open*/}
-          {isMenuOpen && (
-            <div className="navbar-more-menu" role="menu">
-              {currentUser && (
+            {/* drop down menu is shown only when menu is open*/}
+            {isMenuOpen && (
+              <div className="navbar-more-menu" role="menu">
                 <button
                   type="button"
                   className="navbar-more-item"
@@ -138,57 +128,57 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
                     </span>
                   </span>
                 </button>
-              )}
-              <button
-                type="button"
-                className="navbar-more-item"
-                role="menuitem"
-                onClick={() => {
-                  setIsMenuOpen(false)
-                  navigate('/settings')
-                }}
-              >
-                <span className="navbar-more-item-content">
-                  <SettingsIcon />
-                  <span>Settings</span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="navbar-more-item"
-                onClick={() => setIsDarkMode((prev) => !prev)}
-              >
-                <span className="navbar-more-item-content">
-                  <MoonIcon />
-                  <span>Display Mode</span>
-                </span>
-                <span
-                  className={isDarkMode ? 'navbar-more-toggle on' : 'navbar-more-toggle'}
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false)
+                    navigate('/settings')
+                  }}
                 >
-                  <span className="navbar-more-toggle-knob" />
-                </span>
-              </button>
+                  <span className="navbar-more-item-content">
+                    <SettingsIcon />
+                    <span>Settings</span>
+                  </span>
+                </button>
 
-              <hr className="navbar-more-divider" />
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  onClick={() => setIsDarkMode((prev) => !prev)}
+                >
+                  <span className="navbar-more-item-content">
+                    <MoonIcon />
+                    <span>Display Mode</span>
+                  </span>
+                  <span
+                    className={isDarkMode ? 'navbar-more-toggle on' : 'navbar-more-toggle'}
+                  >
+                    <span className="navbar-more-toggle-knob" />
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                className="navbar-more-item"
-                role="menuitem"
-                onClick={() => {
-                  setIsMenuOpen(false)
-                  if (onLogOut) onLogOut()
-                }}
-              >
-                <span className="navbar-more-item-content">
-                  <LogOutIcon />
-                  <span>Log Out</span>
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
+                <hr className="navbar-more-divider" />
+
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false)
+                    if (onLogOut) onLogOut()
+                  }}
+                >
+                  <span className="navbar-more-item-content">
+                    <LogOutIcon />
+                    <span>Log Out</span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </nav>
     </header>
   )
