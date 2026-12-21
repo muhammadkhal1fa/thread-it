@@ -89,6 +89,7 @@ function mapQueueRow(row) {
           suspensionType: row.suspension_type || null,
           suspensionStatus: row.suspension_status || null,
           suspensionEndDate: row.suspension_end_date || null,
+          suspensionScope: row.suspension_scope || null,
         }
       : null,
   };
@@ -375,7 +376,8 @@ function createReportsRepository(options = {}) {
          mu.username AS moderator_username,
          us.suspension_type,
          us.status AS suspension_status,
-         us.end_date AS suspension_end_date
+         us.end_date AS suspension_end_date,
+         us.scope AS suspension_scope
        FROM reports r
        JOIN communities cm ON cm.community_id = r.community_id
        JOIN users rep ON rep.user_id = r.reporter_id
@@ -456,7 +458,8 @@ function createReportsRepository(options = {}) {
          mu.username AS moderator_username,
          us.suspension_type,
          us.status AS suspension_status,
-         us.end_date AS suspension_end_date
+         us.end_date AS suspension_end_date,
+         us.scope AS suspension_scope
        FROM reports r
        JOIN communities cm ON cm.community_id = r.community_id
        JOIN users rep ON rep.user_id = r.reporter_id
@@ -638,7 +641,8 @@ function createReportsRepository(options = {}) {
          us.reason AS suspension_reason,
          us.start_date AS suspension_start_date,
          us.end_date AS suspension_end_date,
-         us.status AS suspension_status
+         us.status AS suspension_status,
+         us.scope AS suspension_scope
        FROM reports r
        JOIN communities cm ON cm.community_id = r.community_id
        JOIN users rep ON rep.user_id = r.reporter_id
@@ -770,6 +774,7 @@ function createReportsRepository(options = {}) {
             startDate: row.suspension_start_date,
             endDate: row.suspension_end_date,
             status: row.suspension_status,
+            scope: row.suspension_scope,
           }
         : null,
     };
@@ -998,6 +1003,18 @@ function createReportsRepository(options = {}) {
 
         const suspensionType =
           actionType === "temporary_suspension" ? "temporary" : "permanent";
+
+        // a platform admin's suspension applies in every community,
+        // a community moderator's only in this community
+        const roleRes = await client.query(
+          `SELECT role FROM users WHERE user_id = $1`,
+          [moderatorId]
+        );
+        let scope = "community";
+        if (roleRes.rows.length > 0 && roleRes.rows[0].role === "admin") {
+          scope = "platform";
+        }
+
         const suspRes = await client.query(
           `INSERT INTO user_suspensions (
              user_id,
@@ -1007,9 +1024,10 @@ function createReportsRepository(options = {}) {
              reason,
              end_date,
              status,
+             scope,
              created_by
            )
-           VALUES ($1, $2, $3, $4, $5, $6, 'active', $7)
+           VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8)
            RETURNING
              suspension_id,
              user_id,
@@ -1020,6 +1038,7 @@ function createReportsRepository(options = {}) {
              start_date,
              end_date,
              status,
+             scope,
              created_by,
              created_at`,
           [
@@ -1029,6 +1048,7 @@ function createReportsRepository(options = {}) {
             suspensionType,
             decisionReason,
             suspensionType === "temporary" ? endDate : null,
+            scope,
             moderatorId,
           ]
         );
@@ -1043,6 +1063,7 @@ function createReportsRepository(options = {}) {
           startDate: s.start_date,
           endDate: s.end_date,
           status: s.status,
+          scope: s.scope,
           createdBy: Number(s.created_by),
           createdAt: s.created_at,
         };

@@ -149,7 +149,8 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
-        console.error(err)
+        // shown in the same spot as delete errors, e.g. "You are suspended from t/gaming ..."
+        setDeleteError(err.message)
       }
     }
   }

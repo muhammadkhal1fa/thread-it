@@ -21,6 +21,8 @@ import { createComment, deleteComment, deletePost, editComment, editPost, fetchC
 import { formatCount, scoreToShow, timeAgo } from '../utils/format.js'
 import '../components/PostCard.css' // the vote / comment / share pills and the media look the same as in the feed
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import SuspensionNotice from '../components/SuspensionNotice.jsx'
+import { useSuspensions } from '../suspensions.js'
 import './PostDetailPage.css'
 
 // adds a comment to a list in the same order the backend uses: newest first for 'new', last for 'old'
@@ -129,6 +131,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [actionError, setActionError] = useState('')
+  const { getSuspension } = useSuspensions() // the viewer's suspensions (see suspensions.js)
   const [reportingTarget, setReportingTarget] = useState(null)
   const [isPostMenuOpen, setIsPostMenuOpen] = useState(false)
   const postMenuRef = useRef(null)
@@ -299,7 +302,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
-        console.error(err)
+        setPostError(err.message) // e.g. the user is suspended from this community
       }
     }
   }
@@ -331,7 +334,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
-        console.error(err)
+        setActionError(err.message) // e.g. the user is suspended from this community
       }
     }
   }
@@ -544,6 +547,9 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   if (hideSpoiler) {
     textClass = 'post-detail-text blurred'
   }
+
+  // suspended from this post's community (or platform-wide): no comment box
+  const suspension = getSuspension(post.community.community_id)
 
   return (
     <div className="post-detail-page">
@@ -758,13 +764,19 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
           </article>
 
           <section className="post-detail-comments" id="comments">
-            {currentUser ? (
+            {/* suspended from this community: a notice instead of the comment box
+                (a platform-wide suspension already has its notice at the top of every page) */}
+            {currentUser && suspension && suspension.scope === 'community' && (
+              <SuspensionNotice suspension={suspension} />
+            )}
+            {currentUser && !suspension && (
               <CommentBox
                 placeholder="Join the conversation"
                 submitLabel="Comment"
                 onSubmit={(text) => handleAddComment(text, null)}
               />
-            ) : (
+            )}
+            {!currentUser && (
               // logged out: looks like the box, but opens the log in pop up
               <button type="button" className="post-detail-fake-box" onClick={() => onOpenAuth('login')}>
                 Join the conversation

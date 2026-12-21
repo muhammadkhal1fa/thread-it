@@ -19,11 +19,14 @@ import {
 } from '../api/community.js'
 import { deletePost, votePost } from '../api/post.js'
 import { useJoinedCommunities } from '../joinedCommunities.js'
+import { useSuspensions } from '../suspensions.js'
+import SuspensionNotice from '../components/SuspensionNotice.jsx'
 import { useCommunityRole } from '../communityRole.js'
 import './CommunityPage.css'
 
 export default function CommunityPage({ communityName, currentUser, onOpenAuth }) {
   const { isJoined, reloadJoined } = useJoinedCommunities() // shared list of joined communities
+  const { getSuspension } = useSuspensions() // the viewer's suspensions (see suspensions.js)
   const [sortBy, setSortBy] = useState('Hot')
   const [communityId, setCommunityId] = useState(null)
   const [community, setCommunity] = useState(null)
@@ -129,7 +132,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
         onOpenAuth('login')
         return
       }
-      console.error(error)
+      setPostError(error.message) // e.g. "You are suspended from t/gaming ..."
     }
   }
 
@@ -215,6 +218,9 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
     )
   }
 
+  // suspended from this community (or platform-wide): no Create Post / Join, and a notice
+  const suspension = getSuspension(communityId)
+
   return (
     <div className="community-page">
       <div className="community-page-left">
@@ -235,7 +241,11 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
             onCreatePost={openCreatePost}
             canManage={viewerRole !== null}
             onOpenSettings={() => navigate('/t/' + encodeURIComponent(community.name) + '/settings')}
+            isSuspended={suspension !== null}
           />
+
+          {/* a platform-wide suspension already has its notice at the top of every page (App) */}
+          {suspension && suspension.scope === 'community' && <SuspensionNotice suspension={suspension} />}
 
           <div className="community-page-body">
             <section className="community-feed" aria-label={`Posts in t/${community.name}`}>

@@ -69,7 +69,17 @@ export async function joinCommunity(communityId) {
     method: 'POST',
   })
   if (response.status === 401) throw notLoggedInError()
-  if (!response.ok) throw new Error('Could not join community')
+  if (!response.ok) {
+    // the backend's message when it sent one, e.g. "You are suspended from t/gaming until ..."
+    let message = 'Could not join community'
+    try {
+      const errorData = await response.json()
+      if (errorData.error) message = errorData.error
+    } catch {
+      // no JSON body: keep the general message
+    }
+    throw new Error(message)
+  }
   const data = await response.json()
   // a private community answers 202: a join request was sent, the user is not a member yet
   data.requested = response.status === 202

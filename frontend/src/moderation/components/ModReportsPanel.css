@@ -745,6 +745,14 @@
   gap: 6px;
 }
 
+/* says where a suspension will apply: this community only, or platform-wide for admins */
+.mod-suspension-scope {
+  margin: 0;
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .mod-duration-label {
   color: #57606a;
   font-weight: 600;
@@ -819,6 +827,14 @@
   height: 36px;
   padding: 0 20px;
   font-size: 13px;
+}
+
+/* disabled until the reason has 5 characters: grey it out so it doesn't look clickable */
+.mod-submit-decision-btn:disabled,
+.mod-submit-decision-btn:disabled:hover {
+  background: var(--grey);
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 @media (max-width: 900px) {

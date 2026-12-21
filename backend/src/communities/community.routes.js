@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const requireAuth = require('../auth/requireAuth');
 const communityController = require('./community.controller');
+const { notSuspendedFromCommunityParam, notSuspendedFromPlatform } = require('../suspensions/requireNotSuspended');
 
 const router = express.Router();
 
@@ -31,7 +32,8 @@ const parseImageUpload = (req, res, next) => {
   });
 };
 
-router.post('/', requireAuth, communityController.create);
+// suspended users can't create communities (platform-wide only) or join (see suspensions/requireNotSuspended.js)
+router.post('/', requireAuth, notSuspendedFromPlatform, communityController.create);
 router.get('/joined', requireAuth, communityController.listJoinedCommunities);
 router.get('/popular', communityController.listPopularCommunities); // has to come before /:id
 router.get('/:id', communityController.getById);
@@ -42,7 +44,7 @@ router.put('/:id/image', requireAuth, parseImageUpload, communityController.uplo
 router.delete('/:id/image', requireAuth, communityController.removeImage('image'));
 router.put('/:id/banner', requireAuth, parseImageUpload, communityController.uploadImage('banner'));
 router.delete('/:id/banner', requireAuth, communityController.removeImage('banner'));
-router.post('/:id/join', requireAuth, communityController.join);
+router.post('/:id/join', requireAuth, notSuspendedFromCommunityParam('id'), communityController.join);
 router.delete('/:id/leave', requireAuth, communityController.leave);
 router.get('/:id/rules', communityController.listRules);
 router.post('/:id/rules', requireAuth, communityController.createRule);

@@ -2,6 +2,11 @@ const express = require("express");
 const multer = require("multer");
 const requireAuth = require("../auth/requireAuth");
 const postController = require("./post.controller");
+const {
+  notSuspendedFromBodyCommunity,
+  notSuspendedFromPostParam,
+  notSuspendedFromPlatform,
+} = require("../suspensions/requireNotSuspended");
 
 const router = express.Router();
 
@@ -31,12 +36,13 @@ const parseMediaUpload = (req, res, next) => {
   });
 };
 
-router.post("/", requireAuth, postController.create); // create a post
-router.post("/media", requireAuth, parseMediaUpload, postController.uploadMedia); // upload an image or video for a post
+// suspended users can't post, upload or edit (see suspensions/requireNotSuspended.js)
+router.post("/", requireAuth, notSuspendedFromBodyCommunity("communityId"), postController.create); // create a post
+router.post("/media", requireAuth, notSuspendedFromPlatform, parseMediaUpload, postController.uploadMedia); // upload an image or video for a post
 router.get("/", postController.list); // list a communitys posts
 router.get("/:id", postController.getById); // get one post
-router.patch("/:id", requireAuth, postController.update); // edit a post (author only)
-router.put("/:id", requireAuth, postController.update); // same as patch
+router.patch("/:id", requireAuth, notSuspendedFromPostParam("id"), postController.update); // edit a post (author only)
+router.put("/:id", requireAuth, notSuspendedFromPostParam("id"), postController.update); // same as patch
 router.delete("/:id", requireAuth, postController.remove); // delete (author) or remove (moderator)
 
 module.exports = router;

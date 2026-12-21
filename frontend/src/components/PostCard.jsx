@@ -12,6 +12,7 @@ import {
 
 import MediaGallery from "./MediaGallery.jsx";
 import CommunityIcon from "./CommunityIcon.jsx";
+import { useSuspensions } from "../suspensions.js";
 import {
   PostSummaryDrawer,
   SummarizeButton,
@@ -39,6 +40,9 @@ export default function PostCard({
   showAuthor,
 }) {
   const navigate = useNavigate()
+  const { getSuspension } = useSuspensions()
+  // suspended users can't join the community (no Join button)
+  const isSuspended = getSuspension(post.community.community_id) !== null
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
   // the ... menu with Edit / Delete (author) or Report (non-author)
@@ -188,7 +192,7 @@ export default function PostCard({
 
         <div className="postCardTopRight">
           {/* in the community's own feed the header already has the Join button */}
-          {!isJoined && !showAuthor && (
+          {!isJoined && !showAuthor && !isSuspended && (
             <button
               type="button"
               className="joinBtn"

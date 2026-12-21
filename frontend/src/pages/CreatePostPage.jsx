@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import LeftNav from '../components/LeftNav.jsx'
 import { NOT_LOGGED_IN } from '../api/community.js'
 import { useJoinedCommunities } from '../joinedCommunities.js'
+import { useSuspensions } from '../suspensions.js'
 import { createPost, uploadPostMedia, TAG_VALUES } from '../api/post.js'
 import './CreatePostPage.css'
 
@@ -11,8 +12,12 @@ const TITLE_MAX_LENGTH = 300
 const MAX_MEDIA = 10
 
 export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
-  // the communities the user is a member of (shared list, see joinedCommunities.js)
-  const communities = useJoinedCommunities().joinedCommunities
+  // the communities the user is a member of (shared list, see joinedCommunities.js),
+  // without the ones they are suspended from (see suspensions.js)
+  const { getSuspension } = useSuspensions()
+  const communities = useJoinedCommunities().joinedCommunities.filter(
+    (item) => getSuspension(item.community_id) === null,
+  )
   // the community picked in the menu, null until the user picks one
   const [pickedCommunity, setPickedCommunity] = useState(null)
   // a community page's Create Post button opens this page with state { communityId }

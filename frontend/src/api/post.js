@@ -29,6 +29,20 @@ export async function fetchPost(postId) {
   return response.json()
 }
 
+// the error for a vote that didn't go through: the backend's message when it sent one
+// (e.g. "You are suspended from t/gaming until Dec 30, 2026"), otherwise "Could not vote"
+async function voteError(response) {
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+  let message = 'Could not vote'
+  if (data && data.error) message = data.error
+  return new Error(message)
+}
+
 // value is 1 (upvote), -1 (downvote) or 0 (remove the vote)
 // returns the post's new numbers from the backend: { score, upvotes, downvotes, user_vote }
 export async function votePost(postId, value) {
@@ -38,7 +52,7 @@ export async function votePost(postId, value) {
     body: value === 0 ? undefined : JSON.stringify({ value }),
   })
   if (response.status === 401) throw notLoggedInError()
-  if (!response.ok) throw new Error('Could not vote')
+  if (!response.ok) throw await voteError(response)
   return response.json()
 }
 
@@ -50,7 +64,7 @@ export async function voteComment(postId, commentId, value) {
     body: value === 0 ? undefined : JSON.stringify({ value }),
   })
   if (response.status === 401) throw notLoggedInError()
-  if (!response.ok) throw new Error('Could not vote')
+  if (!response.ok) throw await voteError(response)
   return response.json()
 }
 

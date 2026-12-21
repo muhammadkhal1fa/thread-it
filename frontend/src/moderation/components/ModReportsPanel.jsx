@@ -100,6 +100,7 @@ export default function ModReportsPanel({
   communityId,
   communityName,
   isAllCommunities = false,
+  isPlatformAdmin = false, // an admin's suspensions apply platform-wide, a moderator's only in this community
 }) {
   const isAll = isAllCommunities || String(communityId) === 'all'
   const [targetTypeFilter, setTargetTypeFilter] = useState('all')
@@ -863,7 +864,7 @@ export default function ModReportsPanel({
                         ? ' · Comment removed'
                         : ' · Comment kept'}
                     {report.suspension
-                      ? ` · ${report.suspension.suspensionType} suspension (${report.suspension.status}${
+                      ? ` · ${report.suspension.scope === 'platform' ? 'platform-wide ' : ''}${report.suspension.suspensionType} suspension (${report.suspension.status}${
                           report.suspension.endDate
                             ? `, ends ${new Date(report.suspension.endDate).toLocaleDateString()}`
                             : ''
@@ -897,6 +898,13 @@ export default function ModReportsPanel({
                   </div>
 
                   <div className="mod-decision-options">
+                    {(actionType === 'temporary_suspension' || actionType === 'permanent_suspension') && (
+                      <p className="mod-suspension-scope">
+                        {isPlatformAdmin
+                          ? 'Platform-wide: the user will not be able to post, comment, vote, join, create communities or chat anywhere on thread-it.'
+                          : `Community only: the user will not be able to post, comment, vote or join in t/${report.communityName || communityName || 'this community'}.`}
+                      </p>
+                    )}
                     {actionType === 'temporary_suspension' && (
                       <div className="mod-duration-row">
                         <span className="mod-duration-label">Duration:</span>
@@ -961,6 +969,8 @@ export default function ModReportsPanel({
                   <div className="mod-decision-submit-row">
                     <span className="mod-decision-hint">
                       {decisionReason.trim().length} / 1000 chars
+                      {/* says why Submit Decision is greyed out */}
+                      {decisionReason.trim().length < 5 && ' · write a reason (at least 5 characters) to submit'}
                     </span>
                     <button
                       type="submit"

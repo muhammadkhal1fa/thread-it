@@ -16,6 +16,7 @@ const commentRoutes = require("./comments/comment.routes");
 const chatService = require("./chats/chat.service");
 const searchRoutes = require("./search/search.routes");
 const reccRoutes = require("./ReccSys/reccsys.routes");
+const suspensionRoutes = require("./suspensions/suspension.routes");
 const createAnalyticsRepository = require("./moderation/analytics/repositories/analytics.repositories");
 const createAnalyticsService = require("./moderation/analytics/services/analytics.service");
 const createAnalyticsController = require("./moderation/analytics/controllers/analytics.controllers");
@@ -79,6 +80,7 @@ app.use("/posts/:postId/comments", commentRoutes);
 app.use("/chats", chatRoutes);
 app.use("/search", searchRoutes);
 app.use("/recommendations", reccRoutes);
+app.use("/suspensions", suspensionRoutes);
 
 // Initialize moderation analytics module
 const analyticsRepository = createAnalyticsRepository();

@@ -17,6 +17,9 @@ import CipherWidget from './assistant/components/CipherWidget.jsx'
 import { logout } from './api/auth.js'
 import { fetchJoinedCommunities } from './api/community.js'
 import { JoinedCommunitiesContext } from './joinedCommunities.js'
+import { fetchMySuspensions } from './api/suspensions.js'
+import { SuspensionsContext } from './suspensions.js'
+import SuspensionNotice from './components/SuspensionNotice.jsx'
 
 
 // the two components below read values from the URL and pass them to their page as props
@@ -67,7 +70,7 @@ function NotFoundPage() {
 
 export default function App() {
   const navigate = useNavigate() // changes the page from code
-  const { key } = useLocation() // different for every navigation, even to the same page
+  const { key, pathname } = useLocation() // key is different for every navigation, even to the same page
   const navigationType = useNavigationType() // 'PUSH' or 'REPLACE' for a new page, 'POP' for back / forward
 
   // which auth pop up is open: '' (none), 'login' or 'signup'
@@ -127,6 +130,51 @@ export default function App() {
     return visibleJoined.some((community) => community.community_id === communityId)
   }
 
+  // the logged in user's suspensions that are still running, shared with every page (see suspensions.js)
+  const [suspensions, setSuspensions] = useState([])
+
+  // load them when a user logs in, and again on every page change
+  // so a new suspension (or one that just ran out) shows up without a refresh
+  useEffect(() => {
+    if (!currentUser) return
+    const loadSuspensions = async () => {
+      try {
+        setSuspensions(await fetchMySuspensions())
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    loadSuspensions()
+  }, [currentUser, pathname])
+
+  // logged out: not suspended from anything
+  let visibleSuspensions = []
+  if (currentUser) {
+    visibleSuspensions = suspensions
+  }
+
+  // an admin's suspension blocks the user everywhere
+  let platformSuspension = null
+  for (const suspension of visibleSuspensions) {
+    if (suspension.scope === 'platform') {
+      platformSuspension = suspension
+      break
+    }
+  }
+
+  // the suspension stopping the user from taking part in this community, or null
+  const getSuspension = (communityId) => {
+    if (platformSuspension) {
+      return platformSuspension
+    }
+    for (const suspension of visibleSuspensions) {
+      if (suspension.community_id === communityId) {
+        return suspension
+      }
+    }
+    return null
+  }
+
   // start new pages at the top, but let back / forward keep their scroll position
   useEffect(() => {
     if (navigationType !== 'POP') window.scrollTo(0, 0)
@@ -146,11 +194,17 @@ export default function App() {
 
   return (
     <JoinedCommunitiesContext.Provider value={{ joinedCommunities: visibleJoined, isJoined, reloadJoined }}>
+    <SuspensionsContext.Provider value={{ platformSuspension, getSuspension }}>
       <Navbar
         currentUser={currentUser}
         onOpenAuth={setAuthMode}
         onLogOut={handleLogOut}
       />
+
+      {/* suspended by an admin: shown at the top of every page */}
+      {platformSuspension && (
+        <SuspensionNotice suspension={platformSuspension} className="platform-notice" />
+      )}
 
       <Routes>
         <Route path="/" element={<HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
@@ -214,6 +268,7 @@ export default function App() {
         />
       )}
       <CipherWidget currentUser={currentUser} />
+    </SuspensionsContext.Provider>
     </JoinedCommunitiesContext.Provider>
   )
 }

@@ -79,7 +79,8 @@ export default function HomePage({ currentUser, onOpenAuth }) {
         onOpenAuth("login");
         return;
       }
-      console.error(err);
+      // shown in the same spot as delete errors, e.g. "You are suspended from t/gaming ..."
+      setDeleteError(err.message);
     }
   };
 

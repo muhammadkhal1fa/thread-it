@@ -432,6 +432,7 @@ export default function ModAnalyticsPage({ onBackHome, onAuthenticated }) {
           communityId={selectedCommunityId}
           communityName={selectedCommunity?.name}
           isAllCommunities={isAllCommunities}
+          isPlatformAdmin={isPlatformAdmin}
         />
       ) : (
         <>

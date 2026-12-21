@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import './CommunityHeader.css'
 
-export default function CommunityHeader({ community, isJoined, isRequested, onToggleJoin, onCreatePost, canManage, onOpenSettings }) {
+// isSuspended: the viewer is suspended from this community, so there is no Create Post or Join
+// (they can still leave, or cancel a join request they sent before)
+export default function CommunityHeader({ community, isJoined, isRequested, onToggleJoin, onCreatePost, canManage, onOpenSettings, isSuspended }) {
+  const showJoinButton = !isSuspended || isJoined || isRequested
+
   // true when the banner / picture link can't load (broken or fake link): then the plain fallback shows instead
   const [bannerFailed, setBannerFailed] = useState(false)
   const [pfpFailed, setPfpFailed] = useState(false)
@@ -49,30 +53,34 @@ export default function CommunityHeader({ community, isJoined, isRequested, onTo
             </button>
           )}
 
-          <button
-            type="button"
-            className="btn community-create-btn"
-            onClick={onCreatePost}
-          >
-            <PlusIcon />
-            <span>Create Post</span>
-          </button>
+          {!isSuspended && (
+            <button
+              type="button"
+              className="btn community-create-btn"
+              onClick={onCreatePost}
+            >
+              <PlusIcon />
+              <span>Create Post</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            className={
-              isJoined
-                ? 'btn community-join-btn joined'
-                : isRequested
-                  ? 'btn community-join-btn requested'
-                  : 'btn btn-primary community-join-btn'
-            }
-            onClick={onToggleJoin}
-            aria-pressed={isJoined || isRequested}
-            title={isRequested ? 'Click to cancel join request' : undefined}
-          >
-            {isJoined ? 'Joined' : isRequested ? 'Request sent' : 'Join'}
-          </button>
+          {showJoinButton && (
+            <button
+              type="button"
+              className={
+                isJoined
+                  ? 'btn community-join-btn joined'
+                  : isRequested
+                    ? 'btn community-join-btn requested'
+                    : 'btn btn-primary community-join-btn'
+              }
+              onClick={onToggleJoin}
+              aria-pressed={isJoined || isRequested}
+              title={isRequested ? 'Click to cancel join request' : undefined}
+            >
+              {isJoined ? 'Joined' : isRequested ? 'Request sent' : 'Join'}
+            </button>
+          )}
         </div>
       </div>
     </header>

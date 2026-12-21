@@ -331,6 +331,11 @@ CREATE TABLE user_suspensions (
     end_date TIMESTAMPTZ,
     status VARCHAR(20) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'expired', 'revoked')),
+    -- 'community': made by a community moderator, only blocks the user in community_id
+    -- 'platform': made by a platform admin, blocks the user in every community
+    -- (community_id is still the community where the reported content was)
+    scope VARCHAR(20) NOT NULL DEFAULT 'community'
+        CHECK (scope IN ('community', 'platform')),
     created_by INT NOT NULL
         REFERENCES users(user_id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
