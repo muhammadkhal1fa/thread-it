@@ -6,6 +6,7 @@ const router = express.Router();
 
 router.post('/', requireAuth, communityController.create);
 router.get('/joined', requireAuth, communityController.listJoinedCommunities);
+router.get('/popular', communityController.listPopularCommunities); // has to come before /:id
 router.get('/:id', communityController.getById);
 router.patch('/:id', requireAuth, communityController.update);
 router.put('/:id', requireAuth, communityController.update);

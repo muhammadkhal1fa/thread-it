@@ -57,6 +57,18 @@
   text-transform: uppercase;
 }
 
+/* when the community has a picture, the same circle shows it */
+img.community-icon {
+  object-fit: cover;
+}
+
+.sidebar-message {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .community-name {
   display: block;
   font-size: 16px;

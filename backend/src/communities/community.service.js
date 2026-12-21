@@ -336,8 +336,27 @@ const listJoinedCommunities = async (userId) => {
   return result.rows;
 };
 
+// public communities with the most members, for the "Popular communities" box on the home page
+// cached for 5 minutes, so a join / leave shows up in the counts within 5 minutes
+const listPopularCommunities = async (limit) => {
+  return redis.cached(`popular_communities:${limit}`, 300, async () => {
+    const result = await pool.query(
+      `SELECT c.community_id, c.name, c.image, COUNT(m.user_id)::int AS member_count
+       FROM communities c
+       LEFT JOIN community_members m ON m.community_id = c.community_id
+       WHERE c.visibility = 'public'
+       GROUP BY c.community_id
+       ORDER BY member_count DESC, c.name
+       LIMIT $1`,
+      [limit],
+    );
+    return result.rows;
+  });
+};
+
 module.exports = {
   createCommunity,
+  listPopularCommunities,
   requestToJoin,
   listJoinRequests,
   approveJoinRequest,
