@@ -30,14 +30,6 @@ export default function LeftNav({ active }) {
         ))}
       </NavSection>
 
-      <NavSection title="Resources">
-        <NavLink href="#" label="About thread-it" isActive={false} />
-        <NavLink href="#" label="Help" isActive={false} />
-        <NavLink href="#" label="Rules" isActive={false} />
-        <NavLink href="#" label="Privacy Policy" isActive={false} />
-        <NavLink href="#" label="User Agreement" isActive={false} />
-      </NavSection>
-
       <p className="left-nav-footer">thread-it © 2026. All rights reserved.</p>
     </aside>
   )

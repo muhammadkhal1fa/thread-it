@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import LoginPanel from '../components/LoginPanel.jsx'
 import LeftNav from '../components/LeftNav.jsx'
@@ -43,6 +43,48 @@ function updateInTree(comments, commentId, changes) {
     // not this one: look in its replies
     return { ...comment, replies: updateInTree(comment.replies, commentId, changes) }
   })
+}
+
+// finds one comment of the tree (wherever it is), or null
+function findInTree(comments, commentId) {
+  for (const comment of comments) {
+    if (comment.comment_id === commentId) {
+      return comment
+    }
+    const found = findInTree(comment.replies, commentId)
+    if (found) {
+      return found
+    }
+  }
+  return null
+}
+
+// the numbers a post or comment will have after the user's vote changes to newVote,
+// shown right away before the backend answers
+function numbersAfterVote(item, newVote) {
+  let upvotes = item.upvotes
+  let downvotes = item.downvotes
+  if (item.user_vote === 1) upvotes = upvotes - 1
+  if (item.user_vote === -1) downvotes = downvotes - 1
+  if (newVote === 1) upvotes = upvotes + 1
+  if (newVote === -1) downvotes = downvotes + 1
+
+  return {
+    user_vote: newVote,
+    score: item.score - item.user_vote + newVote,
+    upvotes: upvotes,
+    downvotes: downvotes,
+  }
+}
+
+// the vote numbers of a post or comment, to put them back if a vote fails
+function voteNumbers(item) {
+  return {
+    user_vote: item.user_vote,
+    score: item.score,
+    upvotes: item.upvotes,
+    downvotes: item.downvotes,
+  }
 }
 
 // the full page of one post (/post/:id), with its comments under it
@@ -174,6 +216,11 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
     }
   }
 
+  // the newest vote request on the post, and on each comment ({ commentId: requestNumber }),
+  // so an older answer from the backend doesn't overwrite a newer click
+  const postVoteRequest = useRef(0)
+  const commentVoteRequests = useRef({})
+
   const handleVote = async (value) => {
     // clicking the active arrow again removes the vote
     let newVote = value
@@ -181,17 +228,24 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
       newVote = 0
     }
 
+    const oldNumbers = voteNumbers(post)
+    postVoteRequest.current = postVoteRequest.current + 1
+    const requestNumber = postVoteRequest.current
+
+    // change the arrows and the score right away, the backend checks it after
+    setPost((current) => ({ ...current, ...numbersAfterVote(oldNumbers, newVote) }))
+
     try {
       // the backend sends back the post's new numbers
       const result = await votePost(post.post_id, newVote)
-      setPost((current) => ({
-        ...current,
-        user_vote: result.user_vote,
-        score: result.score,
-        upvotes: result.upvotes,
-        downvotes: result.downvotes,
-      }))
+      // a newer click is on its way: its answer will be the right one
+      if (postVoteRequest.current !== requestNumber) return
+      setPost((current) => ({ ...current, ...voteNumbers(result) }))
     } catch (err) {
+      if (postVoteRequest.current === requestNumber) {
+        // the vote didn't go through: put the post back how it was
+        setPost((current) => ({ ...current, ...oldNumbers }))
+      }
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
@@ -202,17 +256,28 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
 
   // value is 1, -1 or 0 (remove the vote), the comment shows the numbers the backend sends back
   const handleCommentVote = async (commentId, value) => {
+    const comment = findInTree(comments, commentId)
+    const oldNumbers = voteNumbers(comment)
+
+    let requestNumber = 1
+    if (commentVoteRequests.current[commentId]) {
+      requestNumber = commentVoteRequests.current[commentId] + 1
+    }
+    commentVoteRequests.current[commentId] = requestNumber
+
+    // change the arrows and the score right away, the backend checks it after
+    setComments((current) => updateInTree(current, commentId, numbersAfterVote(oldNumbers, value)))
+
     try {
       const result = await voteComment(post.post_id, commentId, value)
-      setComments((current) =>
-        updateInTree(current, commentId, {
-          user_vote: result.user_vote,
-          score: result.score,
-          upvotes: result.upvotes,
-          downvotes: result.downvotes,
-        }),
-      )
+      // a newer click is on its way: its answer will be the right one
+      if (commentVoteRequests.current[commentId] !== requestNumber) return
+      setComments((current) => updateInTree(current, commentId, voteNumbers(result)))
     } catch (err) {
+      if (commentVoteRequests.current[commentId] === requestNumber) {
+        // the vote didn't go through: put the comment back how it was
+        setComments((current) => updateInTree(current, commentId, oldNumbers))
+      }
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
