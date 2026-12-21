@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import PostCard from '../components/PostCard.jsx'
 import { fetchUserByUsername, fetchUserComments, fetchUserPosts } from '../api/user.js'
@@ -100,25 +100,49 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
     }
   }
 
+  // copies the changes into one post of the list
+  const updatePost = (postId, changes) => {
+    setPosts((current) =>
+      current.map((post) => {
+        if (post.post_id !== postId) return post
+        return { ...post, ...changes }
+      }),
+    )
+  }
+
+  // the newest vote request of each post: { postId: requestNumber }
+  // so an older answer from the backend doesn't overwrite a newer click
+  const voteRequests = useRef({})
+
   const handleVote = async (postId, value) => {
+    const oldPost = posts.find((post) => post.post_id === postId)
+
+    let requestNumber = 1
+    if (voteRequests.current[postId]) {
+      requestNumber = voteRequests.current[postId] + 1
+    }
+    voteRequests.current[postId] = requestNumber
+
+    // change the arrows and the score right away, the backend checks it after
+    updatePost(postId, { user_vote: value, score: oldPost.score - oldPost.user_vote + value })
+
     try {
-      await votePost(postId, value)
+      const result = await votePost(postId, value)
+      // a newer click is on its way: its answer will be the right one
+      if (voteRequests.current[postId] !== requestNumber) return
+      // show the backend's numbers (someone else may have voted meanwhile)
+      updatePost(postId, { user_vote: result.user_vote, score: result.score })
     } catch (err) {
+      if (voteRequests.current[postId] === requestNumber) {
+        // the vote didn't go through: put the post back how it was
+        updatePost(postId, { user_vote: oldPost.user_vote, score: oldPost.score })
+      }
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
       } else {
         console.error(err)
       }
-      return
     }
-
-    // update only the voted post: new vote + new score
-    setPosts(
-      posts.map((post) => {
-        if (post.post_id !== postId) return post
-        return { ...post, user_vote: value, score: post.score - post.user_vote + value }
-      }),
-    )
   }
 
   const handleJoin = async (communityId) => {
