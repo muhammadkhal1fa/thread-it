@@ -35,6 +35,7 @@ export function PasswordInput({ value, onChange, autoFocus }) {
   return (
     <div className="password-input">
       <input
+        className="password-input-box"
         type={type}
         value={value}
         onChange={onChange}
