@@ -6,7 +6,7 @@ import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import CommentTree, { CommentBox } from '../components/CommentTree.jsx'
 import { UpArrow, DownArrow, CommentIcon, ShareIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
-import { createComment, fetchComments, fetchPost, POST_NOT_FOUND, voteComment, votePost } from '../api/post.js'
+import { createComment, deletePost, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
 import { formatCount, timeAgo } from '../utils/format.js'
 import '../components/PostCard.css' // the vote / comment / share pills and the media look the same as in the feed
 import './PostDetailPage.css'
@@ -48,7 +48,12 @@ function updateInTree(comments, commentId, changes) {
 // the full page of one post (/post/:id), with its comments under it
 export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const navigate = useNavigate()
-  const { hash } = useLocation()
+  const { hash, state } = useLocation()
+  // a post card's Edit button opens this page with state { edit: true }
+  let openEditor = false
+  if (state && state.edit === true) {
+    openEditor = true
+  }
 
   const [post, setPost] = useState(null)
   // 'loading', 'ready', 'not-found' or 'error'
@@ -62,6 +67,15 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [actionError, setActionError] = useState('')
+
+  // editing / deleting your own post (only the body can change, the backend keeps the title)
+  const [isEditing, setIsEditing] = useState(openEditor)
+  // null means the box still holds the post's own text (the post may not be loaded yet when the page opens)
+  const [editText, setEditText] = useState(null)
+  // the tags bit mask in the edit box, null means still the post's own tags
+  const [editTag, setEditTag] = useState(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [postError, setPostError] = useState('')
 
   // load the post, then its community for the sidebar
   useEffect(() => {
@@ -226,6 +240,74 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
     }
   }
 
+  const startEditing = () => {
+    setEditText(null)
+    setEditTag(null)
+    setPostError('')
+    setIsEditing(true)
+  }
+
+  // what the edit box shows: the typed text, or the post's text before anything was typed
+  const getEditText = () => {
+    if (editText !== null) return editText
+    if (post.body) return post.body
+    return ''
+  }
+
+  // the tags shown in the edit box: the changed ones, or the post's own before any click
+  const getEditTag = () => {
+    if (editTag !== null) return editTag
+    return post.tag
+  }
+
+  // only one tag at a time: picking a tag replaces the old one, picking the chosen tag again removes it
+  const toggleEditTag = (value) => {
+    if (getEditTag() === value) {
+      setEditTag(0)
+    } else {
+      setEditTag(value)
+    }
+  }
+
+  const saveEdit = async () => {
+    // an empty box removes the text
+    let newBody = getEditText().trim()
+    if (newBody === '') {
+      newBody = null
+    }
+
+    setIsSaving(true)
+    try {
+      const updated = await editPost(post.post_id, { body: newBody, tag: getEditTag() })
+      setPost((current) => ({ ...current, body: updated.body, tag: updated.tag }))
+      setIsEditing(false)
+      setPostError('')
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setPostError(err.message)
+      }
+    }
+    setIsSaving(false)
+  }
+
+  const handleDeletePost = async () => {
+    if (!window.confirm("Delete this post? This can't be undone.")) return
+
+    try {
+      await deletePost(post.post_id)
+      // the post is gone, so go to its community
+      navigate('/t/' + encodeURIComponent(post.community.name))
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setPostError(err.message)
+      }
+    }
+  }
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.origin + '/post/' + post.post_id)
@@ -263,11 +345,16 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
 
   // tag is a bit mask, the spoiler bit is 1
   const isSpoiler = (post.tag & 1) !== 0
+  const isBrandAffiliate = (post.tag & 2) !== 0
+  const isNsfw = (post.tag & 4) !== 0
   const hideSpoiler = isSpoiler && !revealed
 
   let voteClass = ''
   if (post.user_vote === 1) voteClass = 'upvoted'
   if (post.user_vote === -1) voteClass = 'downvoted'
+
+  // only the author can edit, even if the page was opened with { edit: true }
+  const showEditor = isEditing && post.can_edit
 
   let mediaClass = 'image'
   let textClass = 'post-detail-text'
@@ -304,9 +391,11 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
 
             <h1 className="post-detail-title" dir="auto">{post.title}</h1>
 
-            {(isSpoiler || post.flair) && (
+            {(isSpoiler || isBrandAffiliate || isNsfw || post.flair) && (
               <div className="tags">
                 {isSpoiler && <span className="spoilerTag">Spoiler</span>}
+                {isNsfw && <span className="nsfwTag">NSFW</span>}
+                {isBrandAffiliate && <span className="brandTag">Brand affiliate</span>}
                 {post.flair && <span className="flair" dir="auto">{post.flair}</span>}
               </div>
             )}
@@ -326,7 +415,43 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
               )}
 
               {/* the full text, not cut after 3 lines like in the feed */}
-              {post.body && <p className={textClass} dir="auto">{post.body}</p>}
+              {!showEditor && post.body && <p className={textClass} dir="auto">{post.body}</p>}
+
+              {showEditor && (
+                <div className="post-detail-edit">
+                  <div className="post-detail-edit-tags">
+                    {Object.keys(TAG_VALUES).map((name) => {
+                      let className = 'post-detail-edit-tag'
+                      if (getEditTag() === TAG_VALUES[name]) {
+                        className = 'post-detail-edit-tag chosen'
+                      }
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          className={className}
+                          onClick={() => toggleEditTag(TAG_VALUES[name])}
+                        >
+                          {name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <textarea
+                    value={getEditText()}
+                    placeholder="Body text (optional)"
+                    onChange={(e) => setEditText(e.target.value)}
+                  />
+                  <div className="post-detail-edit-buttons">
+                    <button type="button" className="btn" onClick={() => setIsEditing(false)} disabled={isSaving}>
+                      Cancel
+                    </button>
+                    <button type="button" className="btn btn-primary" onClick={saveEdit} disabled={isSaving}>
+                      {isSaving ? 'Saving…' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {hideSpoiler && (post.body || post.image || post.video) && (
                 <button type="button" className="revealBtn" onClick={() => setRevealed(true)}>
@@ -355,7 +480,21 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                 <span className="arrow"><ShareIcon /></span>
                 <span>{copied ? 'Copied!' : 'Share'}</span>
               </button>
+
+              {/* only the author gets these (the backend sends can_edit) */}
+              {post.can_edit && !showEditor && (
+                <>
+                  <button type="button" className="post-detail-owner-button" onClick={startEditing}>
+                    Edit
+                  </button>
+                  <button type="button" className="post-detail-owner-button" onClick={handleDeletePost}>
+                    Delete
+                  </button>
+                </>
+              )}
             </div>
+
+            {postError && <p className="post-detail-error">{postError}</p>}
           </article>
 
           <section className="post-detail-comments" id="comments">

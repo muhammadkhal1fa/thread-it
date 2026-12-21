@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PostCard from '../components/PostCard.jsx'
 import { fetchUserByUsername, fetchUserComments, fetchUserPosts } from '../api/user.js'
-import { votePost } from '../api/post.js'
+import { deletePost, votePost } from '../api/post.js'
 import { joinCommunity, NOT_LOGGED_IN } from '../api/community.js'
 import { useJoinedCommunities } from '../joinedCommunities.js'
 import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
@@ -137,6 +137,22 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
     }
   }
 
+  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  const handleDelete = async (postId) => {
+    try {
+      await deletePost(postId)
+      setPosts(posts.filter((post) => post.post_id !== postId))
+      // only the author can delete, so this is their own profile: one post less
+      setUser({ ...user, posts: user.posts - 1 })
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
+      window.alert(err.message)
+    }
+  }
+
   if (loading) {
     return <main className="profile-page"><p className="profile-message">Loading…</p></main>
   }
@@ -191,6 +207,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
               post={post}
               onVote={handleVote}
               onJoin={handleJoin}
+              onDelete={handleDelete}
               isJoined={isJoined(post.community.community_id)}
             />
           ))}
@@ -220,6 +237,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
             post={item.post}
             onVote={handleVote}
             onJoin={handleJoin}
+            onDelete={handleDelete}
             isJoined={isJoined(item.post.community.community_id)}
           />
         )

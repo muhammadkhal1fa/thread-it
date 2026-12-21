@@ -188,3 +188,75 @@
   color: var(--red);
   font-size: 13px;
 }
+
+/* ---------- editing / deleting your own post ---------- */
+
+/* Edit and Delete, the same pill look as Share */
+.post-detail-owner-button {
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.post-detail-owner-button:hover {
+  background: var(--pill-hover);
+}
+
+.post-detail-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* the tags in the edit box, same look as on the create post page */
+.post-detail-edit-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.post-detail-edit-tag {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--grey);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.post-detail-edit-tag:hover {
+  background: var(--border);
+}
+
+.post-detail-edit-tag.chosen {
+  border-color: var(--black);
+  background: var(--black);
+  color: var(--white);
+}
+
+.post-detail-edit textarea {
+  min-height: 140px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  outline: none;
+  resize: vertical;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+
+.post-detail-edit textarea:focus {
+  border-color: var(--text-strong);
+}
+
+.post-detail-edit-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

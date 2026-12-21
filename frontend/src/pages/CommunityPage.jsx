@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import LoginPanel from '../components/LoginPanel.jsx'
 import LeftNav from '../components/LeftNav.jsx'
 import SortTabs from '../components/SortTabs.jsx'
@@ -6,7 +7,6 @@ import CompactPostCard from '../components/CompactPostCard.jsx'
 import CommunityHeader from '../components/CommunityHeader.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import {
-  createCommunityPost,
   fetchCommunity,
   fetchCommunityPosts,
   fetchCommunityRules,
@@ -28,10 +28,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
   const [rulesError, setRulesError] = useState('')
   const [apiPosts, setApiPosts] = useState([])
   const [postError, setPostError] = useState('')
-  const [createdPosts, setCreatedPosts] = useState([])
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [draftTitle, setDraftTitle] = useState('')
-  const [draftImage, setDraftImage] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => {
     let cancelled = false
@@ -101,46 +98,9 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
     }
   }, [communityId, sortBy, communityName])
 
-  const allPosts = useMemo(
-    () => [...createdPosts, ...apiPosts],
-    [createdPosts, apiPosts]
-  )
-
-  const handleCreateSubmit = async (event) => {
-    event.preventDefault()
-    const trimmedTitle = draftTitle.trim()
-    if (!trimmedTitle) return
-    if (!communityId) {
-      setPostError('Community data is still loading')
-      return
-    }
-
-    try {
-      const created = await createCommunityPost(
-        communityId,
-        trimmedTitle,
-        '',
-        draftImage.trim()
-      )
-      setCreatedPosts((prev) => [{
-        ...created,
-        author: 'you',
-        community: community.name,
-        score: created.score ?? 0,
-        comment_count: created.comment_count ?? 0,
-        date_of_publish: created.date_of_publish || new Date().toISOString(),
-      }, ...prev])
-      setDraftTitle('')
-      setDraftImage('')
-      setIsCreateOpen(false)
-      setPostError('')
-    } catch (error) {
-      if (error.code === NOT_LOGGED_IN) {
-        onOpenAuth('login')
-        return
-      }
-      setPostError(error.message)
-    }
+  // the normal create post page, with this community already picked
+  const openCreatePost = () => {
+    navigate('/submit', { state: { communityId: communityId } })
   }
 
   const handleToggleJoin = async () => {
@@ -209,52 +169,19 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
             community={community}
             isJoined={isJoined(communityId)}
             onToggleJoin={handleToggleJoin}
-            onCreatePost={() => setIsCreateOpen((prev) => !prev)}
+            onCreatePost={openCreatePost}
           />
 
           <div className="community-page-body">
             <section className="community-feed" aria-label={`Posts in t/${community.name}`}>
-              {isCreateOpen && (
-                <form className="community-create-box" onSubmit={handleCreateSubmit}>
-                  <h3>Create a post in t/{community.name}</h3>
-                  <input
-                    type="text"
-                    className="community-create-input"
-                    placeholder="Title"
-                    value={draftTitle}
-                    onChange={(e) => setDraftTitle(e.target.value)}
-                    required
-                  />
-                  <input
-                    type="url"
-                    className="community-create-input"
-                    placeholder="Image URL (optional)"
-                    value={draftImage}
-                    onChange={(e) => setDraftImage(e.target.value)}
-                  />
-                  <div className="community-create-actions">
-                    <button
-                      type="button"
-                      className="btn btn-grey"
-                      onClick={() => setIsCreateOpen(false)}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      Post
-                    </button>
-                  </div>
-                </form>
-              )}
-
               <SortTabs selected={sortBy} onSelect={setSortBy} />
 
               {rulesError && <p className="community-feed-empty">{rulesError}</p>}
               {postError && <p className="community-feed-empty">{postError}</p>}
 
-              {allPosts.length > 0 ? (
+              {apiPosts.length > 0 ? (
                 <div className="community-feed-list">
-                  {allPosts.map((post) => (
+                  {apiPosts.map((post) => (
                     <CompactPostCard key={post.post_id} post={post} />
                   ))}
                 </div>
