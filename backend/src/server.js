@@ -69,6 +69,9 @@ io.on("connection", (socket) => {
   const userId = socket.request.session.userId;
   if (!userId) return socket.disconnect(); // not logged in
 
+  // a room for just this user, so the server can tell them their chat list changed
+  socket.join(`user_${userId}`);
+
   // the frontend calls this when the user opens a chat
   socket.on("join chat", async (chatId) => {
     if (await chatService.isParticipant(userId, Number(chatId))) {

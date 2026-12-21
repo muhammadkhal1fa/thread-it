@@ -14,6 +14,8 @@ const startChat = async (req, res) => {
     }
 
     const chat = await chatService.findOrCreateChat(req.session.userId, otherUserId);
+    // the other person's chat list shows the new chat without a refresh
+    req.app.get('io').to(`user_${otherUserId}`).emit('chats changed');
     return res.status(200).json({ chat });
   } catch (err) {
     if (err.code === '23503') {
@@ -76,6 +78,9 @@ const sendMessage = async (req, res) => {
 
     const message = await chatService.sendMessage(chatId, req.session.userId, body);
     req.app.get('io').to(`chat_${chatId}`).emit('new message', message);
+    // both chat lists reload, so this chat moves to the top for both people
+    const users = await chatService.getChatUsers(chatId);
+    req.app.get('io').to(`user_${users.user_a}`).to(`user_${users.user_b}`).emit('chats changed');
     return res.status(201).json({ message });
   } catch (err) {
     console.error('Error sending message:', err);
