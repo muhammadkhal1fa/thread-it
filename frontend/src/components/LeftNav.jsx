@@ -1,24 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { fetchJoinedCommunities } from '../api/community.js'
+import { useJoinedCommunities } from '../joinedCommunities.js'
 import './LeftNav.css'
 
 // Left column for logged-in users (logged-out users get LoginPanel instead).
 // active is the name of the highlighted link, e.g. 'home'.
 export default function LeftNav({ active }) {
-  const [communities, setCommunities] = useState([])
-
-  // load the communities the user joined, once when the sidebar shows up
-  useEffect(() => {
-    const loadCommunities = async () => {
-      try {
-        setCommunities(await fetchJoinedCommunities())
-      } catch (err) {
-        console.error(err)
-      }
-    }
-    loadCommunities()
-  }, [])
+  // the communities the user joined, shared with the rest of the app so joining / leaving shows up here right away
+  const communities = useJoinedCommunities().joinedCommunities
 
   return (
     <aside className="left-nav">
