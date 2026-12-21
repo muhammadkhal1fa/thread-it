@@ -85,6 +85,15 @@ export async function leaveCommunity(communityId) {
   return response.json()
 }
 
+export async function cancelJoinRequest(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/request`, {
+    method: 'DELETE',
+  })
+  if (response.status === 401) throw notLoggedInError()
+  if (!response.ok) throw new Error('Could not cancel join request')
+  return response.json()
+}
+
 export async function createCommunityPost(communityId, title, body, image) {
   const response = await fetch('/api/post', {
     method: 'POST',

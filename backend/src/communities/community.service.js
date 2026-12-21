@@ -289,6 +289,15 @@ const requestToJoin = async (userId, communityId) => {
   );
 };
 
+const hasJoinRequest = async (userId, communityId) => {
+  if (!userId) return false;
+  const result = await pool.query(
+    `SELECT 1 FROM community_join_requests WHERE user_id = $1 AND community_id = $2`,
+    [userId, communityId],
+  );
+  return result.rows.length > 0;
+};
+
 const listJoinRequests = async (communityId) => {
   const result = await pool.query(
     `SELECT u.user_id, u.username, u.displayname, r.requested_at
@@ -373,6 +382,7 @@ module.exports = {
   createCommunity,
   listPopularCommunities,
   requestToJoin,
+  hasJoinRequest,
   listJoinRequests,
   approveJoinRequest,
   deleteJoinRequest,

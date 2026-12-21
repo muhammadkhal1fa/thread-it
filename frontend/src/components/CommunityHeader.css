@@ -102,6 +102,18 @@
   padding: 0 20px;
 }
 
+.community-join-btn.requested {
+  border-color: var(--border);
+  background: var(--grey);
+  color: var(--text-strong);
+}
+
+.community-join-btn.requested:hover {
+  border-color: var(--red);
+  background: var(--pill-hover);
+  color: var(--red);
+}
+
 @media (max-width: 720px) {
   .community-header-bar {
     flex-direction: column;

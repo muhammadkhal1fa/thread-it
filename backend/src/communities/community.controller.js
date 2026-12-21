@@ -54,7 +54,8 @@ const getById = async (req, res) => {
     // for private communities: outsiders only see the basic card, not rules or stats
     if (community.visibility === 'private' && !(await communityService.isMember(req.session.userId, communityId))) {
       const { community_id, name, description, category, visibility, image, banner_image } = community;
-      return res.status(200).json(communityStorage.withImageUrls({ community_id, name, description, category, visibility, image, banner_image }));
+      const join_requested = await communityService.hasJoinRequest(req.session.userId, communityId);
+      return res.status(200).json(communityStorage.withImageUrls({ community_id, name, description, category, visibility, image, banner_image, join_requested }));
     }
 
     // the weekly_visitors / weekly_contributions columns are never updated, so count them from the last 7 days instead

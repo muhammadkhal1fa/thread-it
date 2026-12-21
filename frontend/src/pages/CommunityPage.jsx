@@ -8,6 +8,7 @@ import ReportCommentModal from '../moderation/components/ReportCommentModal.jsx'
 import CommunityHeader from '../components/CommunityHeader.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import {
+  cancelJoinRequest,
   fetchCommunity,
   fetchCommunityPosts,
   fetchCommunityRules,
@@ -30,6 +31,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
   const [rulesError, setRulesError] = useState('')
   const [apiPosts, setApiPosts] = useState([])
   const [postError, setPostError] = useState('')
+  const [joinRequested, setJoinRequested] = useState(false)
   // the post whose Report pop up is open, null when none
   const [reportingPost, setReportingPost] = useState(null)
   const navigate = useNavigate()
@@ -47,6 +49,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
       if (cancelled) return
 
       setCommunityId(searchResult.community_id)
+      setJoinRequested(Boolean(backendCommunity.join_requested))
       setCommunity({
         name: backendCommunity.name,
         creator_id: backendCommunity.creator_id, // the owner, only they see the Settings button
@@ -79,7 +82,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
     return () => {
       cancelled = true
     }
-  }, [communityName])
+  }, [communityName, currentUser?.user_id])
 
   useEffect(() => {
     if (!communityId) return
@@ -151,17 +154,25 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
     try {
       if (isJoined(communityId)) {
         await leaveCommunity(communityId)
+        setJoinRequested(false)
+        setPostError('')
+        await reloadJoined() // updates the left nav and the Join / Joined button
+      } else if (joinRequested) {
+        await cancelJoinRequest(communityId)
+        setJoinRequested(false)
         setPostError('')
       } else {
         const result = await joinCommunity(communityId)
         // a private community only gets a request, the owner has to accept it first
         if (result.requested) {
-          setPostError('Join request sent')
-        } else {
+          setJoinRequested(true)
           setPostError('')
+        } else {
+          setJoinRequested(false)
+          setPostError('')
+          await reloadJoined()
         }
       }
-      await reloadJoined() // updates the left nav and the Join / Joined button
     } catch (error) {
       if (error.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
@@ -211,6 +222,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
           <CommunityHeader
             community={community}
             isJoined={isJoined(communityId)}
+            isRequested={joinRequested}
             onToggleJoin={handleToggleJoin}
             onCreatePost={openCreatePost}
             isOwner={Boolean(currentUser) && currentUser.user_id === community.creator_id}
