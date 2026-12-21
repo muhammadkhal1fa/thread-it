@@ -93,6 +93,46 @@
   background: var(--pill-hover);
 }
 
+.postOptionsWrapper {
+  position: relative;
+}
+
+.postOptionsMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 25;
+  min-width: 152px;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.postOptionsItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.postOptionsItem:hover {
+  background: var(--hover);
+}
+
+.postOptionsItem.report:hover {
+  color: var(--orange);
+}
+
 .options {
   display: inline-flex;
   align-items: center;

@@ -20,6 +20,10 @@ const createAnalyticsRepository = require("./moderation/analytics/repositories/a
 const createAnalyticsService = require("./moderation/analytics/services/analytics.service");
 const createAnalyticsController = require("./moderation/analytics/controllers/analytics.controllers");
 const createAnalyticsRoutes = require("./moderation/analytics/routes/analytics.route");
+const createReportsRepository = require("./moderation/reports/repositories/reports.repository");
+const createReportsService = require("./moderation/reports/services/reports.service");
+const createReportsController = require("./moderation/reports/controllers/reports.controller");
+const createReportsRoutes = require("./moderation/reports/routes/reports.route");
 
 if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET must be set in the project root .env file");
@@ -73,6 +77,13 @@ const analyticsService = createAnalyticsService(analyticsRepository);
 const analyticsController = createAnalyticsController(analyticsService);
 const analyticsRoutes = createAnalyticsRoutes(analyticsController);
 app.use("/moderation/analytics", analyticsRoutes);
+
+// Initialize moderation reports module
+const reportsRepository = createReportsRepository();
+const reportsService = createReportsService(reportsRepository);
+const reportsController = createReportsController(reportsService);
+const reportsRoutes = createReportsRoutes(reportsController);
+app.use("/moderation/reports", reportsRoutes);
 
 app.use((err, req, res, next) => {
   const message = err?.message || "Internal server error";

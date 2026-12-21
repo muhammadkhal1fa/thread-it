@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { UpArrow, DownArrow } from './postCardIcons.jsx'
 import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
@@ -52,19 +52,51 @@ export function CommentBox({ placeholder, submitLabel, onSubmit, onCancel }) {
 // the list of comments
 // onReply(text, parentId) posts a reply and returns true when it worked
 // onVote(commentId, value) votes on a comment (value 1, -1 or 0 to remove the vote)
-export default function CommentTree({ comments, onReply, onVote }) {
+// onReport(comment) opens the comment report dialog (optional)
+export default function CommentTree({ comments, onReply, onVote, onReport }) {
   return (
     <div className="comment-tree">
       {comments.map((comment) => (
-        <Comment key={comment.comment_id} comment={comment} onReply={onReply} onVote={onVote} />
+        <Comment
+          key={comment.comment_id}
+          comment={comment}
+          onReply={onReply}
+          onVote={onVote}
+          onReport={onReport}
+        />
       ))}
     </div>
   )
 }
 
 // one comment and its replies under it (a reply is a comment too, so Comment shows itself again)
-function Comment({ comment, onReply, onVote }) {
+function Comment({ comment, onReply, onVote, onReport }) {
   const [isReplying, setIsReplying] = useState(false)
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setIsMenuOpen(false)
+      }
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isMenuOpen])
 
   // the backend keeps deleted / removed comments only when they still have replies, with author = null
   const isGone = comment.is_deleted || comment.is_removed
@@ -143,6 +175,38 @@ function Comment({ comment, onReply, onVote }) {
                 <ReplyIcon />
                 <span>Reply</span>
               </button>
+
+              {onReport && !comment.can_edit && (
+                <div className="comment-more-wrapper" ref={menuRef}>
+                  <button
+                    type="button"
+                    className={isMenuOpen ? 'comment-more open' : 'comment-more'}
+                    aria-haspopup="menu"
+                    aria-expanded={isMenuOpen}
+                    title="More options"
+                    onClick={() => setIsMenuOpen((prev) => !prev)}
+                  >
+                    <MoreIcon />
+                  </button>
+
+                  {isMenuOpen && (
+                    <div className="comment-more-menu" role="menu">
+                      <button
+                        type="button"
+                        className="comment-more-item report"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMenuOpen(false)
+                          onReport(comment)
+                        }}
+                      >
+                        <FlagIcon />
+                        <span>Report</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -158,7 +222,13 @@ function Comment({ comment, onReply, onVote }) {
           {comment.replies.length > 0 && (
             <div className="comment-replies">
               {comment.replies.map((reply) => (
-                <Comment key={reply.comment_id} comment={reply} onReply={onReply} onVote={onVote} />
+                <Comment
+                  key={reply.comment_id}
+                  comment={reply}
+                  onReply={onReply}
+                  onVote={onVote}
+                  onReport={onReport}
+                />
               ))}
             </div>
           )}
@@ -172,6 +242,25 @@ function ReplyIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.8A8 8 0 1 1 21 12z" />
+    </svg>
+  )
+}
+
+function FlagIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <line x1="4" y1="22" x2="4" y2="15" />
+    </svg>
+  )
+}
+
+function MoreIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
     </svg>
   )
 }

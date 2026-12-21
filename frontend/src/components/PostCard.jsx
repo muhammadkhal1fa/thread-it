@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatCount, timeAgo } from "../utils/format.js";
 import {
@@ -11,10 +11,40 @@ import {
 
 import "./PostCard.css";
 
-export default function PostCard({ post, onVote, onJoin }) {
+export default function PostCard({ post, onVote, onJoin, onReport, currentUserId }) {
   const navigate = useNavigate()
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
+  const postAuthorId = post.author_id ?? post.author?.user_id;
+  const canReport =
+    Boolean(onReport) &&
+    !(currentUserId && postAuthorId && Number(currentUserId) === Number(postAuthorId));
 
   const postUrl = `/post/${post.post_id}`;
   const communityUrl = `/t/${encodeURIComponent(post.community?.name)}`;
@@ -42,7 +72,7 @@ export default function PostCard({ post, onVote, onJoin }) {
   // clicking anywhere on the card opens the post, like reddit
   // but not when the click was on a link / button / video, or the user was selecting text
   const openPost = (event) => {
-    if (event.target.closest('a, button, video')) return
+    if (event.target.closest('a, button, video, .postOptionsWrapper')) return
     if (window.getSelection().toString() !== '') return
     navigate(postUrl)
   }
@@ -73,9 +103,40 @@ export default function PostCard({ post, onVote, onJoin }) {
           >
             Join
           </button>
-          <button type="button" className="options" aria-label="More options">
-            <DotsIcon />
-          </button>
+          {canReport && (
+            <div className="postOptionsWrapper" ref={menuRef}>
+              <button
+                type="button"
+                className={isMenuOpen ? "options open" : "options"}
+                aria-label="More options"
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+              >
+                <DotsIcon />
+              </button>
+
+              {isMenuOpen && (
+                <div className="postOptionsMenu" role="menu">
+                  <button
+                    type="button"
+                    className="postOptionsItem report"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onReport(post);
+                    }}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                      <line x1="4" y1="22" x2="4" y2="15" />
+                    </svg>
+                    <span>Report</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
