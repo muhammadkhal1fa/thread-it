@@ -1,0 +1,21 @@
+/* the form itself reuses CreateCommunityPage.css, these are the extra bits */
+.community-settings-back {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.community-settings-back:hover {
+  color: var(--text-strong);
+  text-decoration: underline;
+}
+
+.community-settings-message {
+  margin: 12px 0 0;
+  color: #1a7f37;
+  font-size: 14px;
+  font-weight: 600;
+}

@@ -104,6 +104,19 @@ export async function createCommunityPost(communityId, title, body, image) {
   return response.json()
 }
 
+// owner only: changes name, description, category and/or visibility, returns the updated community
+export async function updateCommunity(communityId, fields) {
+  const response = await fetch(`/api/communities/${communityId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(fields),
+  })
+  if (response.status === 401) throw notLoggedInError()
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.error || 'Could not save the community settings')
+  return data
+}
+
 export async function createCommunity({ name, description, category, visibility }) {
   const response = await fetch('/api/communities', {
     method: 'POST',

@@ -45,6 +45,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
       setCommunityId(searchResult.community_id)
       setCommunity({
         name: backendCommunity.name,
+        creator_id: backendCommunity.creator_id, // the owner, only they see the Settings button
         banner: backendCommunity.banner_image,
         pfp: backendCommunity.image,
         created_at: backendCommunity.created_at,
@@ -170,6 +171,8 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
             isJoined={isJoined(communityId)}
             onToggleJoin={handleToggleJoin}
             onCreatePost={openCreatePost}
+            isOwner={Boolean(currentUser) && currentUser.user_id === community.creator_id}
+            onOpenSettings={() => navigate('/t/' + encodeURIComponent(community.name) + '/settings')}
           />
 
           <div className="community-page-body">
