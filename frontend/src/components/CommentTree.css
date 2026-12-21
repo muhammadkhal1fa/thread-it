@@ -70,6 +70,12 @@
 .comment-author {
   font-weight: 600;
   color: var(--text-strong);
+  text-decoration: none;
+}
+
+/* the name is a link to the author's profile (deleted comments have no link) */
+a.comment-author:hover {
+  text-decoration: underline;
 }
 
 .comment-dot,

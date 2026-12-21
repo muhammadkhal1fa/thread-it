@@ -296,7 +296,9 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                     {timeAgo(post.date_of_publish)}
                   </time>
                 </div>
-                <span className="post-detail-author">u/{post.author.username}</span>
+                <Link className="post-detail-author" to={'/u/' + encodeURIComponent(post.author.username)}>
+                  u/{post.author.username}
+                </Link>
               </div>
             </div>
 
