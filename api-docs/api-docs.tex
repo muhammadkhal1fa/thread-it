@@ -1,0 +1,3292 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{getc}{HTML}{2E7D32}
+\definecolor{postc}{HTML}{1565C0}
+\definecolor{putc}{HTML}{EF6C00}
+\definecolor{patchc}{HTML}{6A1B9A}
+\definecolor{deletec}{HTML}{C62828}
+\newcommand{\method}[2]{\colorbox{#1}{\textcolor{white}{\ttfamily\bfseries\small #2}}}
+
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, breaklines=true,
+  frame=single, rulecolor=\color{gray!50}, backgroundcolor=\color{gray!6}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\renewcommand{\arraystretch}{1.25}
+\setcounter{tocdepth}{2}
+
+\title{Thread-it API Documentation}
+\author{Version 1.0.0}
+\date{\today}
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+\section{Overview}
+Base URL (local development): \texttt{http:/\allowbreak{}/\allowbreak{}localhost:4000}.
+
+All request and response bodies are JSON unless stated otherwise (file uploads use \texttt{multipart/\allowbreak{}form-data}).
+\subsection{Authentication}
+Login uses \textbf{cookie sessions}. \texttt{POST /\allowbreak{}auth/\allowbreak{}login} or \texttt{POST /\allowbreak{}auth/\allowbreak{}register} sets a
+\texttt{connect.sid} cookie, and the browser (or Postman) sends it back with every request.
+Endpoints marked with a lock need that cookie; without it they answer \texttt{401 Not logged in}.
+
+Some endpoints need more than a login:
+\begin{itemize}
+\item \textbf{Moderator}: the community's creator, one of its moderators, or a platform admin.
+\item \textbf{Admin}: a user whose \texttt{role} is \texttt{admin}.
+\end{itemize}
+\subsection{Errors}
+Errors are JSON: \texttt{\{ \textquotedbl{}error\textquotedbl{}: \textquotedbl{}message\textquotedbl{} \}}.
+\subsection{Response wrappers}
+The moderation (\texttt{/\allowbreak{}moderation/\allowbreak{}...}) and assistant (\texttt{/\allowbreak{}assistant/\allowbreak{}...}) endpoints wrap their
+result as \texttt{\{ \textquotedbl{}success\textquotedbl{}: true, \textquotedbl{}data\textquotedbl{}: ... \}}. The other endpoints return the object directly.
+\subsection{Real-time chat (Socket.IO, not REST)}
+The server also runs Socket.IO on the same port, using the same session cookie.
+\begin{itemize}
+\item Client emits \texttt{join chat} (chatId) / \texttt{leave chat} (chatId) to start/stop receiving a chat's events.
+\item Server emits \texttt{new message} (a ChatMessage) after \texttt{POST /\allowbreak{}chats/\allowbreak{}\{chatId\}/\allowbreak{}messages}.
+\item Server emits \texttt{deleted message} (\texttt{\{ messageId \}}) after \texttt{DELETE /\allowbreak{}chats/\allowbreak{}\{chatId\}/\allowbreak{}messages/\allowbreak{}\{messageId\}}.
+\end{itemize}
+\subsection{Endpoint summary}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.33\linewidth}p{0.35\linewidth}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Summary} & \textbf{Access} \\
+\midrule
+\endhead
+\method{postc}{POST} & \texttt{/\allowbreak{}auth/\allowbreak{}register} & Create an account and log in & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}auth/\allowbreak{}login} & Log in with email or username & Public \\
+\method{getc}{GET} & \texttt{/\allowbreak{}auth/\allowbreak{}me} & The logged-in user & Login required \\
+\method{postc}{POST} & \texttt{/\allowbreak{}auth/\allowbreak{}logout} & Log out (destroys the session) & Public \\
+\method{getc}{GET} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}} & Get a profile & Public \\
+\method{patchc}{PATCH} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}} & Update your profile & Login required \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}} & Delete your account (also logs out) & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}/\allowbreak{}posts} & Posts written by a user & Public \\
+\method{getc}{GET} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}/\allowbreak{}comments} & Comments written by a user (newest first) & Public \\
+\method{putc}{PUT} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}/\allowbreak{}password} & Change your password & Login required \\
+\method{putc}{PUT} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}/\allowbreak{}pfp} & Upload your profile picture & Login required \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}users/\allowbreak{}\{id\}/\allowbreak{}pfp} & Remove your profile picture & Login required \\
+\method{postc}{POST} & \texttt{/\allowbreak{}communities} & Create a community (you become its owner) & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}communities/\allowbreak{}joined} & Communities you have joined & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}communities/\allowbreak{}popular} & Public communities with the most members & Public \\
+\method{getc}{GET} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}} & Get a community & Public \\
+\method{putc}{PUT} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}} & Update community settings (same as PATCH) & Login required \\
+\method{patchc}{PATCH} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}} & Update community settings (owner or moderator) & Login, community moderator \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}} & Delete a community (owner or admin) & Login, community owner or admin \\
+\method{putc}{PUT} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}image} & Upload the community icon (owner only) & Login, community owner only \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}image} & Remove the community icon (owner only) & Login, community owner only \\
+\method{putc}{PUT} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}banner} & Upload the community banner (owner only) & Login, community owner only \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}banner} & Remove the community banner (owner only) & Login, community owner only \\
+\method{postc}{POST} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}join} & Join a community & Login required \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}leave} & Leave a community (the owner cannot leave) & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}rules} & List a community's rules & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}rules} & Add a rule (owner or moderator) & Login, community moderator \\
+\method{putc}{PUT} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}rules/\allowbreak{}\{ruleId\}} & Edit a rule (same as PATCH) & Login required \\
+\method{patchc}{PATCH} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}rules/\allowbreak{}\{ruleId\}} & Edit a rule (owner or moderator) & Login, community moderator \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}rules/\allowbreak{}\{ruleId\}} & Delete a rule (owner or moderator) & Login, community moderator \\
+\method{getc}{GET} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}moderators} & List the owner and moderators & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}moderators/\allowbreak{}\{userId\}} & Make a member a moderator (owner only) & Login, community owner only \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}moderators/\allowbreak{}\{userId\}} & Remove a moderator (owner only) & Login, community owner only \\
+\method{getc}{GET} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}requests} & Pending join requests (owner or moderator) & Login, community moderator \\
+\method{postc}{POST} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}requests/\allowbreak{}\{userId\}/\allowbreak{}approve} & Approve a join request (owner or moderator) & Login, community moderator \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}requests/\allowbreak{}\{userId\}} & Reject a join request (owner or moderator) & Login, community moderator \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}communities/\allowbreak{}\{id\}/\allowbreak{}request} & Cancel your own join request & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}post} & List a community's posts & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}post} & Create a post (you must be a member of the community) & Login required \\
+\method{postc}{POST} & \texttt{/\allowbreak{}post/\allowbreak{}media} & Upload an image or video for a post & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}post/\allowbreak{}\{id\}} & Get one post & Public \\
+\method{putc}{PUT} & \texttt{/\allowbreak{}post/\allowbreak{}\{id\}} & Edit your post (same as PATCH) & Login required \\
+\method{patchc}{PATCH} & \texttt{/\allowbreak{}post/\allowbreak{}\{id\}} & Edit your post (author only) & Login, author only \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}post/\allowbreak{}\{id\}} & Delete a post & Login required \\
+\method{postc}{POST} & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}vote} & Upvote or downvote a post (replaces your previous vote) & Login required \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}vote} & Remove your vote on a post & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}score} & A post's score (and your vote, when logged in) & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}comments/\allowbreak{}\{commentId\}/\allowbreak{}vote} & Upvote or downvote a comment & Login required \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}posts/\allowbreak{}\{id\}/\allowbreak{}comments/\allowbreak{}\{commentId\}/\allowbreak{}vote} & Remove your vote on a comment & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}posts/\allowbreak{}\{postId\}/\allowbreak{}comments} & All comments of a post, as a tree & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}posts/\allowbreak{}\{postId\}/\allowbreak{}comments} & Comment on a post, or reply to a comment & Login required \\
+\method{patchc}{PATCH} & \texttt{/\allowbreak{}posts/\allowbreak{}\{postId\}/\allowbreak{}comments/\allowbreak{}\{commentId\}} & Edit your comment (author only) & Login, author only \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}posts/\allowbreak{}\{postId\}/\allowbreak{}comments/\allowbreak{}\{commentId\}} & Delete a comment & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}chats} & Your chats (most recent first) & Login required \\
+\method{postc}{POST} & \texttt{/\allowbreak{}chats} & Open a chat with a user (creates it if needed) & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}chats/\allowbreak{}\{chatId\}/\allowbreak{}messages} & Messages of a chat & Login required \\
+\method{postc}{POST} & \texttt{/\allowbreak{}chats/\allowbreak{}\{chatId\}/\allowbreak{}messages} & Send a message & Login required \\
+\method{deletec}{DELETE} & \texttt{/\allowbreak{}chats/\allowbreak{}\{chatId\}/\allowbreak{}messages/\allowbreak{}\{messageId\}} & Delete one of your messages & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}search} & Search posts (semantic), communities or users & Public \\
+\method{getc}{GET} & \texttt{/\allowbreak{}search/\allowbreak{}suggest} & Search-as-you-type suggestions (communities and users) & Public \\
+\method{getc}{GET} & \texttt{/\allowbreak{}recommendations/\allowbreak{}feed} & The \textquotedbl{}For you\textquotedbl{} feed & Public \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}regulations} & Platform-wide regulations (shown when reporting) & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}posts} & Report a post & Login required \\
+\method{postc}{POST} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}comments} & Report a comment & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}my} & Reports you submitted & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}all} & Report queue across all communities (admin only) & Login, admin only \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}communities/\allowbreak{}\{communityId\}} & A community's report queue (moderator) & Login, community moderator \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}communities/\allowbreak{}\{communityId\}/\allowbreak{}\{reportId\}} & One report with the regulations to judge it by (moderator) & Login, community moderator \\
+\method{postc}{POST} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}communities/\allowbreak{}\{communityId\}/\allowbreak{}\{reportId\}/\allowbreak{}evaluate} & Ask the AI for an advisory evaluation of a report (moderator) & Login, community moderator \\
+\method{patchc}{PATCH} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}communities/\allowbreak{}\{communityId\}/\allowbreak{}\{reportId\}/\allowbreak{}status} & Set a report back to submitted or investigating (moderator) & Login, community moderator \\
+\method{postc}{POST} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}communities/\allowbreak{}\{communityId\}/\allowbreak{}\{reportId\}/\allowbreak{}decision} & Resolve a report with a decision (moderator) & Login, community moderator \\
+\method{postc}{POST} & \texttt{/\allowbreak{}moderation/\allowbreak{}reports/\allowbreak{}communities/\allowbreak{}\{communityId\}/\allowbreak{}\{reportId\}/\allowbreak{}reopen} & Reopen a dismissed report (moderator) & Login, community moderator \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}communities} & Communities you moderate & Login required \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}all/\allowbreak{}overview} & Platform totals (admin only) & Login, admin only \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}all/\allowbreak{}activity} & Platform daily activity (admin only) & Login, admin only \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}all/\allowbreak{}topics} & Platform topic distribution (admin only) & Login, admin only \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}all/\allowbreak{}trending} & Platform trending topics (admin only) & Login, admin only \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}\{communityId\}/\allowbreak{}overview} & Community totals (moderator) & Login, community moderator \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}\{communityId\}/\allowbreak{}activity} & Community daily activity (moderator) & Login, community moderator \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}\{communityId\}/\allowbreak{}topics} & Community topic distribution (moderator) & Login, community moderator \\
+\method{getc}{GET} & \texttt{/\allowbreak{}moderation/\allowbreak{}analytics/\allowbreak{}\{communityId\}/\allowbreak{}trending} & Community trending topics (moderator) & Login, community moderator \\
+\method{postc}{POST} & \texttt{/\allowbreak{}assistant/\allowbreak{}cipher/\allowbreak{}chat} & Chat with Cipher, the site assistant & Public \\
+\method{postc}{POST} & \texttt{/\allowbreak{}assistant/\allowbreak{}posts/\allowbreak{}\{postId\}/\allowbreak{}summarize} & AI summary of a post and its discussion & Public \\
+\bottomrule
+\end{longtable}
+\newpage
+\section{Auth}
+\subsection*{\method{postc}{POST}\ \texttt{/auth/register}}
+\addcontentsline{toc}{subsection}{POST /auth/register}
+\textbf{Create an account and log in}\\
+\textit{Access:} Public
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{email} & string (email) & yes &  \\
+\texttt{username} & string & yes &  \\
+\texttt{password} & string (password) & yes &  \\
+\texttt{displayname} & string &  & Defaults to username \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Account created; session cookie set & \hyperref[schema:AuthUserResponse]{\texttt{AuthUserResponse}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/auth/login}}
+\addcontentsline{toc}{subsection}{POST /auth/login}
+\textbf{Log in with email or username}\\
+\textit{Access:} Public
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{email} & string &  & Email or username \\
+\texttt{username} & string &  & Used if email is not sent \\
+\texttt{password} & string (password) & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Logged in; session cookie set & \hyperref[schema:AuthUserResponse]{\texttt{AuthUserResponse}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/auth/me}}
+\addcontentsline{toc}{subsection}{GET /auth/me}
+\textbf{The logged-in user}\\
+\textit{Access:} Login required
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Current user & \hyperref[schema:AuthUserResponse]{\texttt{AuthUserResponse}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/auth/logout}}
+\addcontentsline{toc}{subsection}{POST /auth/logout}
+\textbf{Log out (destroys the session)}\\
+\textit{Access:} Public
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Logged out & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{500} & Internal server error & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Users}
+\subsection*{\method{getc}{GET}\ \texttt{/users/\{id\}}}
+\addcontentsline{toc}{subsection}{GET /users/\{id\}}
+\textbf{Get a profile}\\
+\textit{Access:} Public
+
+Your own profile also includes email and dob.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Profile & \hyperref[schema:ProfileResponse]{\texttt{ProfileResponse}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{patchc}{PATCH}\ \texttt{/users/\{id\}}}
+\addcontentsline{toc}{subsection}{PATCH /users/\{id\}}
+\textbf{Update your profile}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{displayname} & string &  & max length 100 \\
+\texttt{dob} & string (date) or null &  &  \\
+\texttt{email} & string (email) &  &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated profile & \hyperref[schema:ProfileResponse]{\texttt{ProfileResponse}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/users/\{id\}}}
+\addcontentsline{toc}{subsection}{DELETE /users/\{id\}}
+\textbf{Delete your account (also logs out)}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Account deleted & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & You still own communities, or moderation records reference you & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/users/\{id\}/posts}}
+\addcontentsline{toc}{subsection}{GET /users/\{id\}/posts}
+\textbf{Posts written by a user}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\texttt{sort} & query & string &  & one of \texttt{new}, \texttt{old}, \texttt{top}, \texttt{hot}; default \texttt{new} \\
+\texttt{page} & query & integer &  & Page number, 25 items per page.; default \texttt{1}; min 1 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & One page of posts & \hyperref[schema:PostList]{\texttt{PostList}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/users/\{id\}/comments}}
+\addcontentsline{toc}{subsection}{GET /users/\{id\}/comments}
+\textbf{Comments written by a user (newest first)}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\texttt{page} & query & integer &  & Page number, 25 items per page.; default \texttt{1}; min 1 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & One page of comments & \{ \texttt{page}: integer, \texttt{comments}: array of \hyperref[schema:UserComment]{UserComment}, \texttt{hasMore}: boolean \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{putc}{PUT}\ \texttt{/users/\{id\}/password}}
+\addcontentsline{toc}{subsection}{PUT /users/\{id\}/password}
+\textbf{Change your password}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{currentPassword} & string (password) & yes &  \\
+\texttt{newPassword} & string (password) & yes & min length 8 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Password updated & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{putc}{PUT}\ \texttt{/users/\{id\}/pfp}}
+\addcontentsline{toc}{subsection}{PUT /users/\{id\}/pfp}
+\textbf{Upload your profile picture}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{multipart/\allowbreak{}form-data})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{pfp} & string (binary) & yes & PNG, JPEG, GIF or WebP, max 5 MB \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated profile & \hyperref[schema:ProfileResponse]{\texttt{ProfileResponse}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{413} & Uploaded file is too big & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/users/\{id\}/pfp}}
+\addcontentsline{toc}{subsection}{DELETE /users/\{id\}/pfp}
+\textbf{Remove your profile picture}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & User ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated profile & \hyperref[schema:ProfileResponse]{\texttt{ProfileResponse}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Communities}
+\subsection*{\method{postc}{POST}\ \texttt{/communities}}
+\addcontentsline{toc}{subsection}{POST /communities}
+\textbf{Create a community (you become its owner)}\\
+\textit{Access:} Login required
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:CommunityCreate]{\texttt{CommunityCreate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{name} & string & yes &  \\
+\texttt{description} & string &  &  \\
+\texttt{category} & string &  &  \\
+\texttt{visibility} & string &  & one of \texttt{public}, \texttt{private}; default \texttt{public} \\
+\texttt{rules} & string &  &  \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "name": "webdev",
+  "description": "All things web development",
+  "category": "Technology",
+  "visibility": "public"
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Created & \hyperref[schema:Community]{\texttt{Community}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/communities/joined}}
+\addcontentsline{toc}{subsection}{GET /communities/joined}
+\textbf{Communities you have joined}\\
+\textit{Access:} Login required
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & List & array of CommunitySummary \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/communities/popular}}
+\addcontentsline{toc}{subsection}{GET /communities/popular}
+\textbf{Public communities with the most members}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{limit} & query & integer &  & default \texttt{5}; min 1; max 25 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & List & array of CommunitySummary \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/communities/\{id\}}}
+\addcontentsline{toc}{subsection}{GET /communities/\{id\}}
+\textbf{Get a community}\\
+\textit{Access:} Public
+
+Non-members of a private community only get the basic card.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Community & Community or PrivateCommunityCard \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{putc}{PUT}\ \texttt{/communities/\{id\}}}
+\addcontentsline{toc}{subsection}{PUT /communities/\{id\}}
+\textbf{Update community settings (same as PATCH)}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:CommunityUpdate]{\texttt{CommunityUpdate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{name} & string &  &  \\
+\texttt{description} & string &  &  \\
+\texttt{category} & string &  &  \\
+\texttt{visibility} & string &  & one of \texttt{public}, \texttt{private} \\
+\texttt{rules} & string &  &  \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "description": "New description",
+  "category": "Technology"
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated community & \hyperref[schema:Community]{\texttt{Community}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{patchc}{PATCH}\ \texttt{/communities/\{id\}}}
+\addcontentsline{toc}{subsection}{PATCH /communities/\{id\}}
+\textbf{Update community settings (owner or moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:CommunityUpdate]{\texttt{CommunityUpdate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{name} & string &  &  \\
+\texttt{description} & string &  &  \\
+\texttt{category} & string &  &  \\
+\texttt{visibility} & string &  & one of \texttt{public}, \texttt{private} \\
+\texttt{rules} & string &  &  \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "description": "New description",
+  "category": "Technology"
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated community & \hyperref[schema:Community]{\texttt{Community}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}}
+\textbf{Delete a community (owner or admin)}\\
+\textit{Access:} Login, community owner or admin
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{204} & Done, no body & -- \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{putc}{PUT}\ \texttt{/communities/\{id\}/image}}
+\addcontentsline{toc}{subsection}{PUT /communities/\{id\}/image}
+\textbf{Upload the community icon (owner only)}\\
+\textit{Access:} Login, community owner only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{multipart/\allowbreak{}form-data})
+Schema: \hyperref[schema:ImageUpload]{\texttt{ImageUpload}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{image} & string (binary) & yes & PNG, JPEG, GIF or WebP, max 8 MB \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated community & \hyperref[schema:Community]{\texttt{Community}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{413} & Uploaded file is too big & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}/image}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}/image}
+\textbf{Remove the community icon (owner only)}\\
+\textit{Access:} Login, community owner only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated community & \hyperref[schema:Community]{\texttt{Community}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{putc}{PUT}\ \texttt{/communities/\{id\}/banner}}
+\addcontentsline{toc}{subsection}{PUT /communities/\{id\}/banner}
+\textbf{Upload the community banner (owner only)}\\
+\textit{Access:} Login, community owner only
+
+The file still goes in the \texttt{image} field.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{multipart/\allowbreak{}form-data})
+Schema: \hyperref[schema:ImageUpload]{\texttt{ImageUpload}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{image} & string (binary) & yes & PNG, JPEG, GIF or WebP, max 8 MB \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated community & \hyperref[schema:Community]{\texttt{Community}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{413} & Uploaded file is too big & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}/banner}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}/banner}
+\textbf{Remove the community banner (owner only)}\\
+\textit{Access:} Login, community owner only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated community & \hyperref[schema:Community]{\texttt{Community}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/communities/\{id\}/join}}
+\addcontentsline{toc}{subsection}{POST /communities/\{id\}/join}
+\textbf{Join a community}\\
+\textit{Access:} Login required
+
+Public communities are joined at once. For private ones a join request is sent (202).
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Joined (or already a member) & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{202} & Join request sent (private community) & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}/leave}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}/leave}
+\textbf{Leave a community (the owner cannot leave)}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Left & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Community rules}
+\subsection*{\method{getc}{GET}\ \texttt{/communities/\{id\}/rules}}
+\addcontentsline{toc}{subsection}{GET /communities/\{id\}/rules}
+\textbf{List a community's rules}\\
+\textit{Access:} Public
+
+Private communities' rules are only visible to members.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Rules & array of Rule \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/communities/\{id\}/rules}}
+\addcontentsline{toc}{subsection}{POST /communities/\{id\}/rules}
+\textbf{Add a rule (owner or moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{title} & string & yes &  \\
+\texttt{description} & string or null &  &  \\
+\texttt{position} & integer &  & min 0 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Created rule & \hyperref[schema:Rule]{\texttt{Rule}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{putc}{PUT}\ \texttt{/communities/\{id\}/rules/\{ruleId\}}}
+\addcontentsline{toc}{subsection}{PUT /communities/\{id\}/rules/\{ruleId\}}
+\textbf{Edit a rule (same as PATCH)}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\texttt{ruleId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:RuleInput]{\texttt{RuleInput}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{title} & string &  &  \\
+\texttt{description} & string or null &  &  \\
+\texttt{position} & integer &  & min 0 \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "title": "Be kind",
+  "description": "No personal attacks.",
+  "position": 0
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated rule & \hyperref[schema:Rule]{\texttt{Rule}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{patchc}{PATCH}\ \texttt{/communities/\{id\}/rules/\{ruleId\}}}
+\addcontentsline{toc}{subsection}{PATCH /communities/\{id\}/rules/\{ruleId\}}
+\textbf{Edit a rule (owner or moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\texttt{ruleId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:RuleInput]{\texttt{RuleInput}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{title} & string &  &  \\
+\texttt{description} & string or null &  &  \\
+\texttt{position} & integer &  & min 0 \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "title": "Be kind",
+  "description": "No personal attacks.",
+  "position": 0
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated rule & \hyperref[schema:Rule]{\texttt{Rule}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}/rules/\{ruleId\}}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}/rules/\{ruleId\}}
+\textbf{Delete a rule (owner or moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\texttt{ruleId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{204} & Done, no body & -- \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Community moderators \& join requests}
+\subsection*{\method{getc}{GET}\ \texttt{/communities/\{id\}/moderators}}
+\addcontentsline{toc}{subsection}{GET /communities/\{id\}/moderators}
+\textbf{List the owner and moderators}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Moderators & \{ \texttt{owner\_\allowbreak{}id}: integer, \texttt{moderators}: array of object \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/communities/\{id\}/moderators/\{userId\}}}
+\addcontentsline{toc}{subsection}{POST /communities/\{id\}/moderators/\{userId\}}
+\textbf{Make a member a moderator (owner only)}\\
+\textit{Access:} Login, community owner only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\texttt{userId} & path & integer & yes & ID of the user the action applies to \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Moderator added & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}/moderators/\{userId\}}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}/moderators/\{userId\}}
+\textbf{Remove a moderator (owner only)}\\
+\textit{Access:} Login, community owner only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\texttt{userId} & path & integer & yes & ID of the user the action applies to \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Moderator removed & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/communities/\{id\}/requests}}
+\addcontentsline{toc}{subsection}{GET /communities/\{id\}/requests}
+\textbf{Pending join requests (owner or moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Requests & \{ \texttt{requests}: array of object \} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/communities/\{id\}/requests/\{userId\}/approve}}
+\addcontentsline{toc}{subsection}{POST /communities/\{id\}/requests/\{userId\}/approve}
+\textbf{Approve a join request (owner or moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\texttt{userId} & path & integer & yes & ID of the user the action applies to \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Approved & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}/requests/\{userId\}}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}/requests/\{userId\}}
+\textbf{Reject a join request (owner or moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\texttt{userId} & path & integer & yes & ID of the user the action applies to \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Rejected & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/communities/\{id\}/request}}
+\addcontentsline{toc}{subsection}{DELETE /communities/\{id\}/request}
+\textbf{Cancel your own join request}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Community ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Cancelled & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Posts}
+\subsection*{\method{getc}{GET}\ \texttt{/post}}
+\addcontentsline{toc}{subsection}{GET /post}
+\textbf{List a community's posts}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & query & integer & yes &  \\
+\texttt{sort} & query & string &  & one of \texttt{new}, \texttt{old}, \texttt{top}, \texttt{hot}; default \texttt{new} \\
+\texttt{page} & query & integer &  & Page number, 25 items per page.; default \texttt{1}; min 1 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & One page of posts & \hyperref[schema:PostList]{\texttt{PostList}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/post}}
+\addcontentsline{toc}{subsection}{POST /post}
+\textbf{Create a post (you must be a member of the community)}\\
+\textit{Access:} Login required
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:PostCreate]{\texttt{PostCreate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & integer & yes &  \\
+\texttt{title} & string & yes & max length 300 \\
+\texttt{body} & string &  &  \\
+\texttt{flair} & string &  & max length 100 \\
+\texttt{tag} & integer &  & min 0; max 7 \\
+\texttt{media} & array of object &  & URLs returned by POST /post/media; max items 10 \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "communityId": 1,
+  "title": "My first post",
+  "body": "Hello everyone!",
+  "flair": "Discussion",
+  "tag": 0,
+  "media": []
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Created post & \hyperref[schema:Post]{\texttt{Post}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/post/media}}
+\addcontentsline{toc}{subsection}{POST /post/media}
+\textbf{Upload an image or video for a post}\\
+\textit{Access:} Login required
+
+Returns a URL to put in \texttt{media} when creating the post.
+\paragraph{Request body} (\texttt{multipart/\allowbreak{}form-data})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{file} & string (binary) & yes & PNG, JPEG, GIF, WebP, MP4 or WebM, max 50 MB \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Uploaded & \{ \texttt{url}: string, \texttt{type}: string \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{413} & Uploaded file is too big & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/post/\{id\}}}
+\addcontentsline{toc}{subsection}{GET /post/\{id\}}
+\textbf{Get one post}\\
+\textit{Access:} Public
+
+Posts in private communities return 404 to non-members.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Post & \hyperref[schema:Post]{\texttt{Post}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{putc}{PUT}\ \texttt{/post/\{id\}}}
+\addcontentsline{toc}{subsection}{PUT /post/\{id\}}
+\textbf{Edit your post (same as PATCH)}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:PostUpdate]{\texttt{PostUpdate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string &  &  \\
+\texttt{flair} & string or null &  & max length 100 \\
+\texttt{tag} & integer or null &  & min 0; max 7 \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "body": "Edited body text",
+  "flair": "Question"
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated post & \hyperref[schema:Post]{\texttt{Post}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{patchc}{PATCH}\ \texttt{/post/\{id\}}}
+\addcontentsline{toc}{subsection}{PATCH /post/\{id\}}
+\textbf{Edit your post (author only)}\\
+\textit{Access:} Login, author only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:PostUpdate]{\texttt{PostUpdate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string &  &  \\
+\texttt{flair} & string or null &  & max length 100 \\
+\texttt{tag} & integer or null &  & min 0; max 7 \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "body": "Edited body text",
+  "flair": "Question"
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated post & \hyperref[schema:Post]{\texttt{Post}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/post/\{id\}}}
+\addcontentsline{toc}{subsection}{DELETE /post/\{id\}}
+\textbf{Delete a post}\\
+\textit{Access:} Login required
+
+The author deletes it for good; a moderator of the community hides it (is\_removed).
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{204} & Done, no body & -- \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Votes}
+\subsection*{\method{postc}{POST}\ \texttt{/posts/\{id\}/vote}}
+\addcontentsline{toc}{subsection}{POST /posts/\{id\}/vote}
+\textbf{Upvote or downvote a post (replaces your previous vote)}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:VoteInput]{\texttt{VoteInput}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{value} & integer & yes & 1 = upvote, -1 = downvote; one of \texttt{1}, \texttt{-1} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & New score & \hyperref[schema:Score]{\texttt{Score}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/posts/\{id\}/vote}}
+\addcontentsline{toc}{subsection}{DELETE /posts/\{id\}/vote}
+\textbf{Remove your vote on a post}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & New score & \hyperref[schema:Score]{\texttt{Score}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/posts/\{id\}/score}}
+\addcontentsline{toc}{subsection}{GET /posts/\{id\}/score}
+\textbf{A post's score (and your vote, when logged in)}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Score & \hyperref[schema:Score]{\texttt{Score}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/posts/\{id\}/comments/\{commentId\}/vote}}
+\addcontentsline{toc}{subsection}{POST /posts/\{id\}/comments/\{commentId\}/vote}
+\textbf{Upvote or downvote a comment}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\texttt{commentId} & path & integer & yes & Comment ID (unique within its post) \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:VoteInput]{\texttt{VoteInput}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{value} & integer & yes & 1 = upvote, -1 = downvote; one of \texttt{1}, \texttt{-1} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & New score & \hyperref[schema:Score]{\texttt{Score}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/posts/\{id\}/comments/\{commentId\}/vote}}
+\addcontentsline{toc}{subsection}{DELETE /posts/\{id\}/comments/\{commentId\}/vote}
+\textbf{Remove your vote on a comment}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{id} & path & integer & yes & Post ID \\
+\texttt{commentId} & path & integer & yes & Comment ID (unique within its post) \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & New score & \hyperref[schema:Score]{\texttt{Score}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Comments}
+\subsection*{\method{getc}{GET}\ \texttt{/posts/\{postId\}/comments}}
+\addcontentsline{toc}{subsection}{GET /posts/\{postId\}/comments}
+\textbf{All comments of a post, as a tree}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & path & integer & yes & Post ID \\
+\texttt{sort} & query & string &  & one of \texttt{old}, \texttt{new}; default \texttt{old} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Comment tree & \hyperref[schema:CommentTree]{\texttt{CommentTree}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/posts/\{postId\}/comments}}
+\addcontentsline{toc}{subsection}{POST /posts/\{postId\}/comments}
+\textbf{Comment on a post, or reply to a comment}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:CommentCreate]{\texttt{CommentCreate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string & yes & max length 3000 \\
+\texttt{parent\_\allowbreak{}comment\_\allowbreak{}id} & integer or null &  & Set to reply to a comment \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "body": "Great post!",
+  "parent_comment_id": null
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Created comment & \hyperref[schema:Comment]{\texttt{Comment}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{patchc}{PATCH}\ \texttt{/posts/\{postId\}/comments/\{commentId\}}}
+\addcontentsline{toc}{subsection}{PATCH /posts/\{postId\}/comments/\{commentId\}}
+\textbf{Edit your comment (author only)}\\
+\textit{Access:} Login, author only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & path & integer & yes & Post ID \\
+\texttt{commentId} & path & integer & yes & Comment ID (unique within its post) \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:CommentUpdate]{\texttt{CommentUpdate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string & yes & max length 3000 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated comment & \hyperref[schema:Comment]{\texttt{Comment}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/posts/\{postId\}/comments/\{commentId\}}}
+\addcontentsline{toc}{subsection}{DELETE /posts/\{postId\}/comments/\{commentId\}}
+\textbf{Delete a comment}\\
+\textit{Access:} Login required
+
+The author deletes it; a moderator removes it.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & path & integer & yes & Post ID \\
+\texttt{commentId} & path & integer & yes & Comment ID (unique within its post) \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{204} & Done, no body & -- \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Chats}
+\subsection*{\method{getc}{GET}\ \texttt{/chats}}
+\addcontentsline{toc}{subsection}{GET /chats}
+\textbf{Your chats (most recent first)}\\
+\textit{Access:} Login required
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Chats & \{ \texttt{chats}: array of \hyperref[schema:ChatListItem]{ChatListItem} \} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/chats}}
+\addcontentsline{toc}{subsection}{POST /chats}
+\textbf{Open a chat with a user (creates it if needed)}\\
+\textit{Access:} Login required
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{userId} & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & The chat & \{ \texttt{chat}: \hyperref[schema:Chat]{Chat} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/chats/\{chatId\}/messages}}
+\addcontentsline{toc}{subsection}{GET /chats/\{chatId\}/messages}
+\textbf{Messages of a chat}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{chatId} & path & integer & yes &  \\
+\texttt{after} & query & integer &  & Only messages with a higher message\_id; default \texttt{0} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Messages & \{ \texttt{messages}: array of \hyperref[schema:ChatMessage]{ChatMessage} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/chats/\{chatId\}/messages}}
+\addcontentsline{toc}{subsection}{POST /chats/\{chatId\}/messages}
+\textbf{Send a message}\\
+\textit{Access:} Login required
+
+Also emits \texttt{new message} over Socket.IO to the chat room.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{chatId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string & yes & max length 10000 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Sent & \{ \texttt{message}: \hyperref[schema:ChatMessage]{ChatMessage} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{deletec}{DELETE}\ \texttt{/chats/\{chatId\}/messages/\{messageId\}}}
+\addcontentsline{toc}{subsection}{DELETE /chats/\{chatId\}/messages/\{messageId\}}
+\textbf{Delete one of your messages}\\
+\textit{Access:} Login required
+
+Also emits \texttt{deleted message} over Socket.IO.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{chatId} & path & integer & yes &  \\
+\texttt{messageId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Deleted & \hyperref[schema:Message]{\texttt{Message}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Search}
+\subsection*{\method{getc}{GET}\ \texttt{/search}}
+\addcontentsline{toc}{subsection}{GET /search}
+\textbf{Search posts (semantic), communities or users}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{q} & query & string & yes & min length 1; max length 100 \\
+\texttt{type} & query & string &  & one of \texttt{posts}, \texttt{communities}, \texttt{users}; default \texttt{posts} \\
+\texttt{limit} & query & integer &  & default \texttt{25}; min 1; max 100 \\
+\texttt{offset} & query & integer &  & default \texttt{0}; min 0 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Results & \hyperref[schema:SearchResults]{\texttt{SearchResults}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{503} & The embedding service (recommender) is down & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/search/suggest}}
+\addcontentsline{toc}{subsection}{GET /search/suggest}
+\textbf{Search-as-you-type suggestions (communities and users)}\\
+\textit{Access:} Public
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{q} & query & string & yes & min length 1; max length 100 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Suggestions & \hyperref[schema:Suggestions]{\texttt{Suggestions}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Recommendations}
+\subsection*{\method{getc}{GET}\ \texttt{/recommendations/feed}}
+\addcontentsline{toc}{subsection}{GET /recommendations/feed}
+\textbf{The \textquotedbl{}For you\textquotedbl{} feed}\\
+\textit{Access:} Public
+
+Personalised when logged in, hot posts otherwise (or when the recommender is down).
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{limit} & query & integer &  & default \texttt{25}; min 1; max 100 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Posts & \{ \texttt{posts}: array of \hyperref[schema:Post]{Post} \} \\
+\texttt{500} & Internal server error & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Moderation - Reports}
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/reports/regulations}}
+\addcontentsline{toc}{subsection}{GET /moderation/reports/regulations}
+\textbf{Platform-wide regulations (shown when reporting)}\\
+\textit{Access:} Public
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Active regulations & \{ \texttt{success}: boolean, \texttt{data}: object \} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/moderation/reports/posts}}
+\addcontentsline{toc}{subsection}{POST /moderation/reports/posts}
+\textbf{Report a post}\\
+\textit{Access:} Login required
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:PostReportCreate]{\texttt{PostReportCreate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & integer & yes &  \\
+\texttt{reason} & string & yes & min length 5; max length 1000 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Report created & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:Report]{Report} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/moderation/reports/comments}}
+\addcontentsline{toc}{subsection}{POST /moderation/reports/comments}
+\textbf{Report a comment}\\
+\textit{Access:} Login required
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:CommentReportCreate]{\texttt{CommentReportCreate}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & integer & yes &  \\
+\texttt{commentId} & integer & yes &  \\
+\texttt{reason} & string & yes & min length 5; max length 1000 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{201} & Report created & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:Report]{Report} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/reports/my}}
+\addcontentsline{toc}{subsection}{GET /moderation/reports/my}
+\textbf{Reports you submitted}\\
+\textit{Access:} Login required
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{targetType} & query & string &  & one of \texttt{all}, \texttt{post}, \texttt{comment}; default \texttt{all} \\
+\texttt{limit} & query & integer &  & default \texttt{25}; min 1; max 100 \\
+\texttt{offset} & query & integer &  & default \texttt{0}; min 0 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Your reports & \{ \texttt{success}: boolean, \texttt{data}: object \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/reports/all}}
+\addcontentsline{toc}{subsection}{GET /moderation/reports/all}
+\textbf{Report queue across all communities (admin only)}\\
+\textit{Access:} Login, admin only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{targetType} & query & string &  & one of \texttt{all}, \texttt{post}, \texttt{comment}; default \texttt{all} \\
+\texttt{status} & query & string &  & A single status, \texttt{open} (submitted, investigating, violation\_found, no\_violation) or \texttt{all}.; one of \texttt{all}, \texttt{open}, \texttt{submitted}, \texttt{investigating}, \texttt{no\_\allowbreak{}violation}, \texttt{violation\_\allowbreak{}found}, \texttt{action\_\allowbreak{}taken}, \texttt{dismissed}; default \texttt{all} \\
+\texttt{limit} & query & integer &  & default \texttt{25}; min 1; max 100 \\
+\texttt{offset} & query & integer &  & default \texttt{0}; min 0 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Queue & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:ReportQueue]{ReportQueue} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/reports/communities/\{communityId\}}}
+\addcontentsline{toc}{subsection}{GET /moderation/reports/communities/\{communityId\}}
+\textbf{A community's report queue (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{targetType} & query & string &  & one of \texttt{all}, \texttt{post}, \texttt{comment}; default \texttt{all} \\
+\texttt{status} & query & string &  & A single status, \texttt{open} (submitted, investigating, violation\_found, no\_violation) or \texttt{all}.; one of \texttt{all}, \texttt{open}, \texttt{submitted}, \texttt{investigating}, \texttt{no\_\allowbreak{}violation}, \texttt{violation\_\allowbreak{}found}, \texttt{action\_\allowbreak{}taken}, \texttt{dismissed}; default \texttt{all} \\
+\texttt{limit} & query & integer &  & default \texttt{25}; min 1; max 100 \\
+\texttt{offset} & query & integer &  & default \texttt{0}; min 0 \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Queue & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:ReportQueue]{ReportQueue} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/reports/communities/\{communityId\}/\{reportId\}}}
+\addcontentsline{toc}{subsection}{GET /moderation/reports/communities/\{communityId\}/\{reportId\}}
+\textbf{One report with the regulations to judge it by (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{reportId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Report detail & \{ \texttt{success}: boolean, \texttt{data}: object \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/moderation/reports/communities/\{communityId\}/\{reportId\}/evaluate}}
+\addcontentsline{toc}{subsection}{POST /moderation/reports/communities/\{communityId\}/\{reportId\}/evaluate}
+\textbf{Ask the AI for an advisory evaluation of a report (moderator)}\\
+\textit{Access:} Login, community moderator
+
+Saves the evaluation and moves the report to violation\_found, no\_violation or investigating.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{reportId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Saved evaluation & \{ \texttt{success}: boolean, \texttt{data}: object \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{502} & The AI provider returned an invalid answer & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{patchc}{PATCH}\ \texttt{/moderation/reports/communities/\{communityId\}/\{reportId\}/status}}
+\addcontentsline{toc}{subsection}{PATCH /moderation/reports/communities/\{communityId\}/\{reportId\}/status}
+\textbf{Set a report back to submitted or investigating (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{reportId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{status} & string & yes & one of \texttt{submitted}, \texttt{investigating} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Updated report & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:Report]{Report} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/moderation/reports/communities/\{communityId\}/\{reportId\}/decision}}
+\addcontentsline{toc}{subsection}{POST /moderation/reports/communities/\{communityId\}/\{reportId\}/decision}
+\textbf{Resolve a report with a decision (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{reportId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:ModerationDecision]{\texttt{ModerationDecision}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{actionType} & string & yes & one of \texttt{dismiss\_\allowbreak{}report}, \texttt{no\_\allowbreak{}action}, \texttt{temporary\_\allowbreak{}suspension}, \texttt{permanent\_\allowbreak{}suspension} \\
+\texttt{decisionReason} & string & yes & min length 5; max length 1000 \\
+\texttt{removeContent} & boolean &  & Remove the reported content. Defaults to true for suspensions, false otherwise. Not allowed with dismiss\_report. \\
+\texttt{durationDays} & integer &  & temporary\_suspension only (or give endDate); min 1; max 365 \\
+\texttt{endDate} & string (date-time) &  & temporary\_suspension only, must be in the future \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "actionType": "temporary_suspension",
+  "decisionReason": "Repeated spam after a warning.",
+  "removeContent": true,
+  "durationDays": 7
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Decision applied & \hyperref[schema:Success]{\texttt{Success}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/moderation/reports/communities/\{communityId\}/\{reportId\}/reopen}}
+\addcontentsline{toc}{subsection}{POST /moderation/reports/communities/\{communityId\}/\{reportId\}/reopen}
+\textbf{Reopen a dismissed report (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{reportId} & path & integer & yes &  \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Reopened & \hyperref[schema:Success]{\texttt{Success}} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{409} & Conflicts with existing data & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Moderation - Analytics}
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/communities}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/communities}
+\textbf{Communities you moderate}\\
+\textit{Access:} Login required
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & You and your communities & \{ \texttt{success}: boolean, \texttt{data}: object \} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/all/overview}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/all/overview}
+\textbf{Platform totals (admin only)}\\
+\textit{Access:} Login, admin only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\texttt{range} & query & string &  & Pass \texttt{all} to ignore startDate/endDate and use all time.; one of \texttt{all} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Overview & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:AnalyticsOverview]{AnalyticsOverview} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/all/activity}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/all/activity}
+\textbf{Platform daily activity (admin only)}\\
+\textit{Access:} Login, admin only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Activity per day & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:AnalyticsActivity]{AnalyticsActivity} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/all/topics}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/all/topics}
+\textbf{Platform topic distribution (admin only)}\\
+\textit{Access:} Login, admin only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\texttt{range} & query & string &  & Pass \texttt{all} to ignore startDate/endDate and use all time.; one of \texttt{all} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Topics & \{ \texttt{success}: boolean, \texttt{data}: array of \hyperref[schema:TopicStat]{TopicStat} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/all/trending}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/all/trending}
+\textbf{Platform trending topics (admin only)}\\
+\textit{Access:} Login, admin only
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{limit} & query & integer &  & default \texttt{5}; min 1; max 50 \\
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\texttt{range} & query & string &  & Pass \texttt{all} to ignore startDate/endDate and use all time.; one of \texttt{all} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Top topics & \{ \texttt{success}: boolean, \texttt{data}: array of \hyperref[schema:TopicStat]{TopicStat} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/\{communityId\}/overview}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/\{communityId\}/overview}
+\textbf{Community totals (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\texttt{range} & query & string &  & Pass \texttt{all} to ignore startDate/endDate and use all time.; one of \texttt{all} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Overview & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:AnalyticsOverview]{AnalyticsOverview} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/\{communityId\}/activity}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/\{communityId\}/activity}
+\textbf{Community daily activity (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Activity per day & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:AnalyticsActivity]{AnalyticsActivity} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/\{communityId\}/topics}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/\{communityId\}/topics}
+\textbf{Community topic distribution (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\texttt{range} & query & string &  & Pass \texttt{all} to ignore startDate/endDate and use all time.; one of \texttt{all} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Topics & \{ \texttt{success}: boolean, \texttt{data}: array of \hyperref[schema:TopicStat]{TopicStat} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{getc}{GET}\ \texttt{/moderation/analytics/\{communityId\}/trending}}
+\addcontentsline{toc}{subsection}{GET /moderation/analytics/\{communityId\}/trending}
+\textbf{Community trending topics (moderator)}\\
+\textit{Access:} Login, community moderator
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & path & integer & yes & Community ID \\
+\texttt{limit} & query & integer &  & default \texttt{5}; min 1; max 50 \\
+\texttt{startDate} & query & string (date) &  & First day (YYYY-MM-DD). Defaults to 29 days before endDate. \\
+\texttt{endDate} & query & string (date) &  & Last day (YYYY-MM-DD). Defaults to today (UTC). \\
+\texttt{range} & query & string &  & Pass \texttt{all} to ignore startDate/endDate and use all time.; one of \texttt{all} \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Top topics & \{ \texttt{success}: boolean, \texttt{data}: array of \hyperref[schema:TopicStat]{TopicStat} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{401} & Not logged in (or wrong credentials) & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{403} & Logged in but not allowed & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Assistant}
+\subsection*{\method{postc}{POST}\ \texttt{/assistant/cipher/chat}}
+\addcontentsline{toc}{subsection}{POST /assistant/cipher/chat}
+\textbf{Chat with Cipher, the site assistant}\\
+\textit{Access:} Public
+\paragraph{Request body} (\texttt{application/\allowbreak{}json})
+Schema: \hyperref[schema:CipherChatRequest]{\texttt{CipherChatRequest}}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{message} & string & yes & max length 1500 \\
+\texttt{history} & array of object &  & Earlier turns (last 10 are used) \\
+\texttt{context} & object &  &  \\
+\bottomrule
+\end{longtable}
+\noindent Example:
+\begin{lstlisting}
+{
+  "message": "How do I create a community?",
+  "history": [],
+  "context": {
+    "currentPath": "/"
+  }
+}
+\end{lstlisting}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Reply & \{ \texttt{success}: boolean, \texttt{data}: object \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{500} & Internal server error & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\subsection*{\method{postc}{POST}\ \texttt{/assistant/posts/\{postId\}/summarize}}
+\addcontentsline{toc}{subsection}{POST /assistant/posts/\{postId\}/summarize}
+\textbf{AI summary of a post and its discussion}\\
+\textit{Access:} Public
+
+The post body must be at least 250 characters. Summaries are cached for 10 minutes.
+\paragraph{Parameters}
+\begin{longtable}{@{}p{0.16\linewidth}p{0.07\linewidth}p{0.13\linewidth}p{0.06\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Name} & \textbf{In} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & path & integer & yes & Post ID \\
+\bottomrule
+\end{longtable}
+\paragraph{Responses}
+\begin{longtable}{@{}p{0.1\linewidth}p{0.42\linewidth}p{0.42\linewidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Description} & \textbf{Body} \\
+\midrule
+\endhead
+\texttt{200} & Summary & \{ \texttt{success}: boolean, \texttt{data}: \hyperref[schema:PostSummary]{PostSummary} \} \\
+\texttt{400} & Invalid input & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{404} & Not found & \hyperref[schema:Error]{\texttt{Error}} \\
+\texttt{500} & Internal server error & \hyperref[schema:Error]{\texttt{Error}} \\
+\bottomrule
+\end{longtable}
+\medskip\hrule\medskip
+\newpage
+\section{Data models}
+The objects that requests and responses refer to.
+\subsection{Error}\label{schema:Error}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{error} & string &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Message}\label{schema:Message}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{message} & string &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{AuthUser}\label{schema:AuthUser}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{user\_\allowbreak{}id} & integer &  &  \\
+\texttt{email} & string (email) &  &  \\
+\texttt{username} & string &  &  \\
+\texttt{displayname} & string &  &  \\
+\texttt{dob} & string (date-time) or null &  &  \\
+\texttt{role} & string &  & \texttt{user} or \texttt{admin} \\
+\bottomrule
+\end{longtable}
+\subsection{AuthUserResponse}\label{schema:AuthUserResponse}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{user} & AuthUser &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Profile}\label{schema:Profile}
+Public profile. When you fetch your own profile it also contains \texttt{email} and \texttt{dob}.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{user\_\allowbreak{}id} & integer &  &  \\
+\texttt{username} & string &  &  \\
+\texttt{displayname} & string &  &  \\
+\texttt{pfp} & string or null &  & Profile picture URL \\
+\texttt{karma} & integer &  &  \\
+\texttt{contributions} & integer &  &  \\
+\texttt{posts} & integer &  &  \\
+\texttt{comments} & integer &  &  \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\texttt{email} & string &  & Own profile only \\
+\texttt{dob} & string (date-time) or null &  & Own profile only \\
+\bottomrule
+\end{longtable}
+\subsection{ProfileResponse}\label{schema:ProfileResponse}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{user} & Profile &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{UserCard}\label{schema:UserCard}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{user\_\allowbreak{}id} & integer &  &  \\
+\texttt{username} & string &  &  \\
+\texttt{displayname} & string &  &  \\
+\texttt{pfp} & string or null &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Community}\label{schema:Community}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{community\_\allowbreak{}id} & integer &  &  \\
+\texttt{creator\_\allowbreak{}id} & integer &  &  \\
+\texttt{name} & string &  &  \\
+\texttt{description} & string or null &  &  \\
+\texttt{category} & string or null &  &  \\
+\texttt{visibility} & string &  & one of \texttt{public}, \texttt{private} \\
+\texttt{rules} & string or null &  & Free-text rules (see also /communities/\{id\}/rules) \\
+\texttt{image} & string or null &  & Icon URL \\
+\texttt{banner\_\allowbreak{}image} & string or null &  & Banner URL \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\texttt{weekly\_\allowbreak{}visitors} & integer &  & Counted over the last 7 days \\
+\texttt{weekly\_\allowbreak{}contributions} & integer &  & Counted over the last 7 days \\
+\bottomrule
+\end{longtable}
+\subsection{PrivateCommunityCard}\label{schema:PrivateCommunityCard}
+What a non-member sees of a private community.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{community\_\allowbreak{}id} & integer &  &  \\
+\texttt{name} & string &  &  \\
+\texttt{description} & string or null &  &  \\
+\texttt{category} & string or null &  &  \\
+\texttt{visibility} & string &  & one of \texttt{private} \\
+\texttt{image} & string or null &  &  \\
+\texttt{banner\_\allowbreak{}image} & string or null &  &  \\
+\texttt{join\_\allowbreak{}requested} & boolean &  & True if you already asked to join \\
+\bottomrule
+\end{longtable}
+\subsection{CommunitySummary}\label{schema:CommunitySummary}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{community\_\allowbreak{}id} & integer &  &  \\
+\texttt{name} & string &  &  \\
+\texttt{image} & string or null &  &  \\
+\texttt{visibility} & string &  & Joined list only; one of \texttt{public}, \texttt{private} \\
+\texttt{member\_\allowbreak{}count} & integer &  & Popular list only \\
+\bottomrule
+\end{longtable}
+\subsection{CommunityCreate}\label{schema:CommunityCreate}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{name} & string & yes &  \\
+\texttt{description} & string &  &  \\
+\texttt{category} & string &  &  \\
+\texttt{visibility} & string &  & one of \texttt{public}, \texttt{private}; default \texttt{public} \\
+\texttt{rules} & string &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{CommunityUpdate}\label{schema:CommunityUpdate}
+Send only the fields to change. Moderators may change description, category and rules; only the owner may change name and visibility.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{name} & string &  &  \\
+\texttt{description} & string &  &  \\
+\texttt{category} & string &  &  \\
+\texttt{visibility} & string &  & one of \texttt{public}, \texttt{private} \\
+\texttt{rules} & string &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Rule}\label{schema:Rule}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{rule\_\allowbreak{}id} & integer &  &  \\
+\texttt{community\_\allowbreak{}id} & integer &  &  \\
+\texttt{title} & string &  &  \\
+\texttt{description} & string or null &  &  \\
+\texttt{position} & integer &  &  \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\texttt{updated\_\allowbreak{}at} & string (date-time) or null &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{RuleInput}\label{schema:RuleInput}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{title} & string &  &  \\
+\texttt{description} & string or null &  &  \\
+\texttt{position} & integer &  & min 0 \\
+\bottomrule
+\end{longtable}
+\subsection{ImageUpload}\label{schema:ImageUpload}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{image} & string (binary) & yes & PNG, JPEG, GIF or WebP, max 8 MB \\
+\bottomrule
+\end{longtable}
+\subsection{PostMedia}\label{schema:PostMedia}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{media\_\allowbreak{}id} & integer &  &  \\
+\texttt{kind} & string &  & one of \texttt{image}, \texttt{video} \\
+\texttt{url} & string &  &  \\
+\texttt{position} & integer &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Post}\label{schema:Post}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{post\_\allowbreak{}id} & integer &  &  \\
+\texttt{author\_\allowbreak{}id} & integer &  &  \\
+\texttt{community\_\allowbreak{}id} & integer &  &  \\
+\texttt{title} & string &  &  \\
+\texttt{body} & string or null &  &  \\
+\texttt{flair} & string or null &  &  \\
+\texttt{tag} & integer &  & Bit mask of post tags; min 0; max 7 \\
+\texttt{upvotes} & integer &  &  \\
+\texttt{downvotes} & integer &  &  \\
+\texttt{comment\_\allowbreak{}count} & integer &  &  \\
+\texttt{date\_\allowbreak{}of\_\allowbreak{}publish} & string (date-time) &  &  \\
+\texttt{updated\_\allowbreak{}at} & string (date-time) or null &  &  \\
+\texttt{media} & array of PostMedia &  &  \\
+\texttt{username} & string &  & Author (in lists and details) \\
+\texttt{displayname} & string &  &  \\
+\texttt{pfp} & string or null &  &  \\
+\texttt{community\_\allowbreak{}name} & string &  &  \\
+\texttt{visibility} & string &  & one of \texttt{public}, \texttt{private} \\
+\texttt{community\_\allowbreak{}image} & string or null &  &  \\
+\texttt{user\_\allowbreak{}vote} & integer &  & Your vote (0 when none or logged out); one of \texttt{-1}, \texttt{0}, \texttt{1} \\
+\texttt{can\_\allowbreak{}edit} & boolean &  & True if you are the author \\
+\bottomrule
+\end{longtable}
+\subsection{PostList}\label{schema:PostList}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{page} & integer &  &  \\
+\texttt{sort} & string &  &  \\
+\texttt{posts} & array of Post &  &  \\
+\texttt{hasMore} & boolean &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{PostCreate}\label{schema:PostCreate}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & integer & yes &  \\
+\texttt{title} & string & yes & max length 300 \\
+\texttt{body} & string &  &  \\
+\texttt{flair} & string &  & max length 100 \\
+\texttt{tag} & integer &  & min 0; max 7 \\
+\texttt{media} & array of object &  & URLs returned by POST /post/media; max items 10 \\
+\bottomrule
+\end{longtable}
+\subsection{PostUpdate}\label{schema:PostUpdate}
+At least one field. The title cannot be changed. \texttt{null} removes flair / tag.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string &  &  \\
+\texttt{flair} & string or null &  & max length 100 \\
+\texttt{tag} & integer or null &  & min 0; max 7 \\
+\bottomrule
+\end{longtable}
+\subsection{VoteInput}\label{schema:VoteInput}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{value} & integer & yes & 1 = upvote, -1 = downvote; one of \texttt{1}, \texttt{-1} \\
+\bottomrule
+\end{longtable}
+\subsection{Score}\label{schema:Score}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{post\_\allowbreak{}id} & integer &  &  \\
+\texttt{comment\_\allowbreak{}id} & integer &  & Comment votes only \\
+\texttt{upvotes} & integer &  &  \\
+\texttt{downvotes} & integer &  &  \\
+\texttt{score} & integer &  &  \\
+\texttt{user\_\allowbreak{}vote} & integer &  & one of \texttt{-1}, \texttt{0}, \texttt{1} \\
+\bottomrule
+\end{longtable}
+\subsection{Comment}\label{schema:Comment}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{comment\_\allowbreak{}id} & integer &  &  \\
+\texttt{parent\_\allowbreak{}comment\_\allowbreak{}id} & integer or null &  &  \\
+\texttt{depth} & integer &  &  \\
+\texttt{body} & string &  & \textquotedbl{}[deleted by user]\textquotedbl{} / \textquotedbl{}[removed by moderator]\textquotedbl{} for hidden comments that still have replies \\
+\texttt{author} & UserCard or null &  & null when the author deleted their account \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\texttt{updated\_\allowbreak{}at} & string (date-time) or null &  &  \\
+\texttt{is\_\allowbreak{}deleted} & boolean &  &  \\
+\texttt{is\_\allowbreak{}removed} & boolean &  &  \\
+\texttt{reply\_\allowbreak{}count} & integer &  &  \\
+\texttt{upvotes} & integer &  &  \\
+\texttt{downvotes} & integer &  &  \\
+\texttt{score} & integer &  &  \\
+\texttt{user\_\allowbreak{}vote} & integer &  & one of \texttt{-1}, \texttt{0}, \texttt{1} \\
+\texttt{can\_\allowbreak{}edit} & boolean &  &  \\
+\texttt{replies} & array of Comment &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{CommentTree}\label{schema:CommentTree}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{post\_\allowbreak{}id} & integer &  &  \\
+\texttt{sort} & string &  & one of \texttt{old}, \texttt{new} \\
+\texttt{total} & integer &  &  \\
+\texttt{can\_\allowbreak{}moderate} & boolean &  & True if you moderate this post's community \\
+\texttt{comments} & array of Comment &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{CommentCreate}\label{schema:CommentCreate}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string & yes & max length 3000 \\
+\texttt{parent\_\allowbreak{}comment\_\allowbreak{}id} & integer or null &  & Set to reply to a comment \\
+\bottomrule
+\end{longtable}
+\subsection{CommentUpdate}\label{schema:CommentUpdate}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{body} & string & yes & max length 3000 \\
+\bottomrule
+\end{longtable}
+\subsection{UserComment}\label{schema:UserComment}
+A comment in a user's comment history.
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{post\_\allowbreak{}id} & integer &  &  \\
+\texttt{comment\_\allowbreak{}id} & integer &  &  \\
+\texttt{parent\_\allowbreak{}comment\_\allowbreak{}id} & integer or null &  &  \\
+\texttt{body} & string &  &  \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Chat}\label{schema:Chat}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{chat\_\allowbreak{}id} & integer &  &  \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{ChatListItem}\label{schema:ChatListItem}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{chat\_\allowbreak{}id} & integer &  &  \\
+\texttt{other\_\allowbreak{}user\_\allowbreak{}id} & integer &  &  \\
+\texttt{username} & string &  &  \\
+\texttt{displayname} & string &  &  \\
+\texttt{pfp} & string or null &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{ChatMessage}\label{schema:ChatMessage}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{message\_\allowbreak{}id} & integer &  &  \\
+\texttt{sender\_\allowbreak{}id} & integer &  &  \\
+\texttt{body} & string &  &  \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Suggestions}\label{schema:Suggestions}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{query} & string &  &  \\
+\texttt{communities} & array of object &  &  \\
+\texttt{users} & array of object &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{SearchResults}\label{schema:SearchResults}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{query} & string &  &  \\
+\texttt{type} & string &  & one of \texttt{posts}, \texttt{communities}, \texttt{users} \\
+\texttt{results} & array of object &  & posts: post\_id, title, snippet, body\_length, community, author, score, comment\_count, date\_of\_publish.
+communities: community\_id, name, description, member\_count.
+users: user\_id, username, displayname, pfp, karma. \\
+\texttt{limit} & integer &  &  \\
+\texttt{offset} & integer &  &  \\
+\texttt{has\_\allowbreak{}more} & boolean &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Success}\label{schema:Success}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{success} & boolean &  &  \\
+\texttt{data} & object &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Report}\label{schema:Report}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{report\_\allowbreak{}id} & integer &  &  \\
+\texttt{community\_\allowbreak{}id} & integer &  &  \\
+\texttt{community\_\allowbreak{}name} & string &  &  \\
+\texttt{target\_\allowbreak{}type} & string &  & one of \texttt{post}, \texttt{comment} \\
+\texttt{post\_\allowbreak{}id} & integer &  &  \\
+\texttt{comment\_\allowbreak{}id} & integer or null &  &  \\
+\texttt{reason} & string &  &  \\
+\texttt{status} & string &  & one of \texttt{submitted}, \texttt{investigating}, \texttt{no\_\allowbreak{}violation}, \texttt{violation\_\allowbreak{}found}, \texttt{action\_\allowbreak{}taken}, \texttt{dismissed} \\
+\texttt{created\_\allowbreak{}at} & string (date-time) &  &  \\
+\texttt{updated\_\allowbreak{}at} & string (date-time) &  &  \\
+\texttt{post\_\allowbreak{}title} & string &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{ReportQueue}\label{schema:ReportQueue}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{communityId} & integer &  & Community queue only \\
+\texttt{scope} & string &  & Admin queue only \\
+\texttt{filters} & object &  &  \\
+\texttt{counts} & object &  & Number of reports per status (total, submitted, investigating, ...) \\
+\texttt{reports} & array of Report &  &  \\
+\texttt{pagination} & Pagination &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{Pagination}\label{schema:Pagination}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{limit} & integer &  &  \\
+\texttt{offset} & integer &  &  \\
+\texttt{count} & integer &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{PostReportCreate}\label{schema:PostReportCreate}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & integer & yes &  \\
+\texttt{reason} & string & yes & min length 5; max length 1000 \\
+\bottomrule
+\end{longtable}
+\subsection{CommentReportCreate}\label{schema:CommentReportCreate}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & integer & yes &  \\
+\texttt{commentId} & integer & yes &  \\
+\texttt{reason} & string & yes & min length 5; max length 1000 \\
+\bottomrule
+\end{longtable}
+\subsection{ModerationDecision}\label{schema:ModerationDecision}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{actionType} & string & yes & one of \texttt{dismiss\_\allowbreak{}report}, \texttt{no\_\allowbreak{}action}, \texttt{temporary\_\allowbreak{}suspension}, \texttt{permanent\_\allowbreak{}suspension} \\
+\texttt{decisionReason} & string & yes & min length 5; max length 1000 \\
+\texttt{removeContent} & boolean &  & Remove the reported content. Defaults to true for suspensions, false otherwise. Not allowed with dismiss\_report. \\
+\texttt{durationDays} & integer &  & temporary\_suspension only (or give endDate); min 1; max 365 \\
+\texttt{endDate} & string (date-time) &  & temporary\_suspension only, must be in the future \\
+\bottomrule
+\end{longtable}
+\subsection{AnalyticsOverview}\label{schema:AnalyticsOverview}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{startDate} & string (date) or null &  &  \\
+\texttt{endDate} & string (date) or null &  &  \\
+\texttt{totalPosts} & integer &  &  \\
+\texttt{totalComments} & integer &  &  \\
+\texttt{totalUpvotes} & integer &  &  \\
+\texttt{totalDownvotes} & integer &  &  \\
+\texttt{totalVotes} & integer &  &  \\
+\texttt{classifiedPosts} & integer &  &  \\
+\texttt{totalMembers} & integer &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{AnalyticsActivity}\label{schema:AnalyticsActivity}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{startDate} & string (date) &  &  \\
+\texttt{endDate} & string (date) &  &  \\
+\texttt{activity} & array of object &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{TopicStat}\label{schema:TopicStat}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{topicId} & integer &  &  \\
+\texttt{topicName} & string &  &  \\
+\texttt{postCount} & integer &  &  \\
+\texttt{avgConfidence} & number or null &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{CipherChatRequest}\label{schema:CipherChatRequest}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{message} & string & yes & max length 1500 \\
+\texttt{history} & array of object &  & Earlier turns (last 10 are used) \\
+\texttt{context} & object &  &  \\
+\bottomrule
+\end{longtable}
+\subsection{PostSummary}\label{schema:PostSummary}
+\begin{longtable}{@{}p{0.22\linewidth}p{0.2\linewidth}p{0.08\linewidth}p{0.44\linewidth}@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Req.} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{postId} & integer &  &  \\
+\texttt{tldr} & string &  &  \\
+\texttt{keyPoints} & array of string &  &  \\
+\texttt{discussionPulse} & string or null &  &  \\
+\texttt{commentCountAnalyzed} & integer &  &  \\
+\texttt{cached} & boolean &  &  \\
+\texttt{model} & string &  &  \\
+\bottomrule
+\end{longtable}
+\end{document}

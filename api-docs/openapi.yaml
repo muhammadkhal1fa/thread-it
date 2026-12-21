@@ -1,0 +1,2405 @@
+openapi: 3.0.3
+info:
+  title: Thread-it API
+  version: 1.0.0
+  description: |
+    REST API of the Thread-it backend (Express 5).
+
+    ## Authentication
+    Login uses **cookie sessions**. `POST /auth/login` or `POST /auth/register` sets a
+    `connect.sid` cookie, and the browser (or Postman) sends it back with every request.
+    Endpoints marked with a lock need that cookie; without it they answer `401 Not logged in`.
+
+    Some endpoints need more than a login:
+    - **Moderator**: the community's creator, one of its moderators, or a platform admin.
+    - **Admin**: a user whose `role` is `admin`.
+
+    ## Errors
+    Errors are JSON: `{ "error": "message" }`.
+
+    ## Response wrappers
+    The moderation (`/moderation/...`) and assistant (`/assistant/...`) endpoints wrap their
+    result as `{ "success": true, "data": ... }`. The other endpoints return the object directly.
+
+    ## Real-time chat (Socket.IO, not REST)
+    The server also runs Socket.IO on the same port, using the same session cookie.
+    - Client emits `join chat` (chatId) / `leave chat` (chatId) to start/stop receiving a chat's events.
+    - Server emits `new message` (a ChatMessage) after `POST /chats/{chatId}/messages`.
+    - Server emits `deleted message` (`{ messageId }`) after `DELETE /chats/{chatId}/messages/{messageId}`.
+servers:
+  - url: http://localhost:4000
+    description: Local backend (direct)
+# Default: no login needed. Endpoints that need the session cookie set `security` themselves.
+security: [{}]
+tags:
+  - name: Auth
+  - name: Users
+  - name: Communities
+  - name: Community rules
+  - name: Community moderators & join requests
+  - name: Posts
+  - name: Votes
+  - name: Comments
+  - name: Chats
+  - name: Search
+  - name: Recommendations
+  - name: Moderation - Reports
+  - name: Moderation - Analytics
+  - name: Assistant
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: connect.sid
+      description: Session cookie set by /auth/login or /auth/register.
+
+  parameters:
+    CommunityIdPath:
+      name: id
+      in: path
+      required: true
+      description: Community ID
+      schema: { type: integer, example: 1 }
+    ModCommunityIdPath:
+      name: communityId
+      in: path
+      required: true
+      description: Community ID
+      schema: { type: integer, example: 1 }
+    PostIdPath:
+      name: id
+      in: path
+      required: true
+      description: Post ID
+      schema: { type: integer, example: 1 }
+    PostIdParam:
+      name: postId
+      in: path
+      required: true
+      description: Post ID
+      schema: { type: integer, example: 1 }
+    CommentIdPath:
+      name: commentId
+      in: path
+      required: true
+      description: Comment ID (unique within its post)
+      schema: { type: integer, example: 1 }
+    UserIdPath:
+      name: id
+      in: path
+      required: true
+      description: User ID
+      schema: { type: integer, example: 1 }
+    TargetUserIdPath:
+      name: userId
+      in: path
+      required: true
+      description: ID of the user the action applies to
+      schema: { type: integer, example: 2 }
+    RuleIdPath:
+      name: ruleId
+      in: path
+      required: true
+      schema: { type: integer, example: 1 }
+    ChatIdPath:
+      name: chatId
+      in: path
+      required: true
+      schema: { type: integer, example: 1 }
+    ReportIdPath:
+      name: reportId
+      in: path
+      required: true
+      schema: { type: integer, example: 1 }
+    Page:
+      name: page
+      in: query
+      description: Page number, 25 items per page.
+      schema: { type: integer, minimum: 1, default: 1 }
+    PostSort:
+      name: sort
+      in: query
+      schema: { type: string, enum: [new, old, top, hot], default: new }
+    StartDate:
+      name: startDate
+      in: query
+      description: First day (YYYY-MM-DD). Defaults to 29 days before endDate.
+      schema: { type: string, format: date }
+    EndDate:
+      name: endDate
+      in: query
+      description: Last day (YYYY-MM-DD). Defaults to today (UTC).
+      schema: { type: string, format: date }
+    Range:
+      name: range
+      in: query
+      description: Pass `all` to ignore startDate/endDate and use all time.
+      schema: { type: string, enum: [all] }
+    TrendingLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 5 }
+    ReportTargetType:
+      name: targetType
+      in: query
+      schema: { type: string, enum: [all, post, comment], default: all }
+    ReportStatusFilter:
+      name: status
+      in: query
+      description: A single status, `open` (submitted, investigating, violation_found, no_violation) or `all`.
+      schema:
+        type: string
+        enum: [all, open, submitted, investigating, no_violation, violation_found, action_taken, dismissed]
+        default: all
+    Limit100:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Not logged in (or wrong credentials)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Not logged in }
+    Forbidden:
+      description: Logged in but not allowed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Conflicts with existing data
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooLarge:
+      description: Uploaded file is too big
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Internal server error }
+    NoContent:
+      description: Done, no body
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: Something went wrong }
+    Message:
+      type: object
+      properties:
+        message: { type: string }
+
+    # ---------- users ----------
+    AuthUser:
+      type: object
+      properties:
+        user_id: { type: integer, example: 1 }
+        email: { type: string, format: email, example: "user@example.com" }
+        username: { type: string, example: testuser }
+        displayname: { type: string, example: Test User }
+        dob: { type: string, format: date-time, nullable: true }
+        role: { type: string, example: user, description: "`user` or `admin`" }
+    AuthUserResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/AuthUser' }
+    Profile:
+      type: object
+      description: Public profile. When you fetch your own profile it also contains `email` and `dob`.
+      properties:
+        user_id: { type: integer }
+        username: { type: string }
+        displayname: { type: string }
+        pfp: { type: string, nullable: true, description: Profile picture URL }
+        karma: { type: integer }
+        contributions: { type: integer }
+        posts: { type: integer }
+        comments: { type: integer }
+        created_at: { type: string, format: date-time }
+        email: { type: string, description: Own profile only }
+        dob: { type: string, format: date-time, nullable: true, description: Own profile only }
+    ProfileResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/Profile' }
+    UserCard:
+      type: object
+      properties:
+        user_id: { type: integer }
+        username: { type: string }
+        displayname: { type: string }
+        pfp: { type: string, nullable: true }
+
+    # ---------- communities ----------
+    Community:
+      type: object
+      properties:
+        community_id: { type: integer, example: 1 }
+        creator_id: { type: integer }
+        name: { type: string, example: webdev }
+        description: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        visibility: { type: string, enum: [public, private] }
+        rules: { type: string, nullable: true, description: "Free-text rules (see also /communities/{id}/rules)" }
+        image: { type: string, nullable: true, description: Icon URL }
+        banner_image: { type: string, nullable: true, description: Banner URL }
+        created_at: { type: string, format: date-time }
+        weekly_visitors: { type: integer, description: Counted over the last 7 days }
+        weekly_contributions: { type: integer, description: Counted over the last 7 days }
+    PrivateCommunityCard:
+      type: object
+      description: What a non-member sees of a private community.
+      properties:
+        community_id: { type: integer }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        visibility: { type: string, enum: [private] }
+        image: { type: string, nullable: true }
+        banner_image: { type: string, nullable: true }
+        join_requested: { type: boolean, description: True if you already asked to join }
+    CommunitySummary:
+      type: object
+      properties:
+        community_id: { type: integer }
+        name: { type: string }
+        image: { type: string, nullable: true }
+        visibility: { type: string, enum: [public, private], description: Joined list only }
+        member_count: { type: integer, description: Popular list only }
+    CommunityCreate:
+      type: object
+      example: { name: webdev, description: All things web development, category: Technology, visibility: public }
+      required: [name]
+      properties:
+        name: { type: string, example: webdev }
+        description: { type: string, example: All things web development }
+        category: { type: string, example: Technology }
+        visibility: { type: string, enum: [public, private], default: public }
+        rules: { type: string }
+    CommunityUpdate:
+      type: object
+      example: { description: New description, category: Technology }
+      description: Send only the fields to change. Moderators may change description, category and rules; only the owner may change name and visibility.
+      properties:
+        name: { type: string }
+        description: { type: string }
+        category: { type: string }
+        visibility: { type: string, enum: [public, private] }
+        rules: { type: string }
+    Rule:
+      type: object
+      properties:
+        rule_id: { type: integer }
+        community_id: { type: integer }
+        title: { type: string, example: Be kind }
+        description: { type: string, nullable: true }
+        position: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, nullable: true }
+    RuleInput:
+      type: object
+      example: { title: Be kind, description: No personal attacks., position: 0 }
+      properties:
+        title: { type: string, example: Be kind }
+        description: { type: string, nullable: true, example: No personal attacks. }
+        position: { type: integer, minimum: 0 }
+    ImageUpload:
+      type: object
+      required: [image]
+      properties:
+        image:
+          type: string
+          format: binary
+          description: PNG, JPEG, GIF or WebP, max 8 MB
+
+    # ---------- posts ----------
+    PostMedia:
+      type: object
+      properties:
+        media_id: { type: integer }
+        kind: { type: string, enum: [image, video] }
+        url: { type: string }
+        position: { type: integer }
+    Post:
+      type: object
+      properties:
+        post_id: { type: integer, example: 1 }
+        author_id: { type: integer }
+        community_id: { type: integer }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        flair: { type: string, nullable: true }
+        tag: { type: integer, minimum: 0, maximum: 7, description: Bit mask of post tags }
+        upvotes: { type: integer }
+        downvotes: { type: integer }
+        comment_count: { type: integer }
+        date_of_publish: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, nullable: true }
+        media:
+          type: array
+          items: { $ref: '#/components/schemas/PostMedia' }
+        username: { type: string, description: Author (in lists and details) }
+        displayname: { type: string }
+        pfp: { type: string, nullable: true }
+        community_name: { type: string }
+        visibility: { type: string, enum: [public, private] }
+        community_image: { type: string, nullable: true }
+        user_vote: { type: integer, enum: [-1, 0, 1], description: Your vote (0 when none or logged out) }
+        can_edit: { type: boolean, description: True if you are the author }
+    PostList:
+      type: object
+      properties:
+        page: { type: integer }
+        sort: { type: string }
+        posts:
+          type: array
+          items: { $ref: '#/components/schemas/Post' }
+        hasMore: { type: boolean }
+    PostCreate:
+      type: object
+      example: { communityId: 1, title: My first post, body: Hello everyone!, flair: Discussion, tag: 0, media: [] }
+      required: [communityId, title]
+      properties:
+        communityId: { type: integer, example: 1 }
+        title: { type: string, maxLength: 300, example: My first post }
+        body: { type: string, example: "Hello everyone!" }
+        flair: { type: string, maxLength: 100 }
+        tag: { type: integer, minimum: 0, maximum: 7 }
+        media:
+          type: array
+          maxItems: 10
+          description: URLs returned by POST /post/media
+          items:
+            type: object
+            required: [kind, url]
+            properties:
+              kind: { type: string, enum: [image, video] }
+              url: { type: string }
+    PostUpdate:
+      type: object
+      example: { body: Edited body text, flair: Question }
+      description: At least one field. The title cannot be changed. `null` removes flair / tag.
+      properties:
+        body: { type: string }
+        flair: { type: string, nullable: true, maxLength: 100 }
+        tag: { type: integer, nullable: true, minimum: 0, maximum: 7 }
+
+    # ---------- votes ----------
+    VoteInput:
+      type: object
+      required: [value]
+      properties:
+        value: { type: integer, enum: [1, -1], description: "1 = upvote, -1 = downvote" }
+    Score:
+      type: object
+      properties:
+        post_id: { type: integer }
+        comment_id: { type: integer, description: Comment votes only }
+        upvotes: { type: integer }
+        downvotes: { type: integer }
+        score: { type: integer }
+        user_vote: { type: integer, enum: [-1, 0, 1] }
+
+    # ---------- comments ----------
+    Comment:
+      type: object
+      properties:
+        comment_id: { type: integer }
+        parent_comment_id: { type: integer, nullable: true }
+        depth: { type: integer }
+        body: { type: string, description: '"[deleted by user]" / "[removed by moderator]" for hidden comments that still have replies' }
+        author:
+          type: object
+          allOf: [{ $ref: '#/components/schemas/UserCard' }]
+          nullable: true
+          description: null when the author deleted their account
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, nullable: true }
+        is_deleted: { type: boolean }
+        is_removed: { type: boolean }
+        reply_count: { type: integer }
+        upvotes: { type: integer }
+        downvotes: { type: integer }
+        score: { type: integer }
+        user_vote: { type: integer, enum: [-1, 0, 1] }
+        can_edit: { type: boolean }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/Comment' }
+    CommentTree:
+      type: object
+      properties:
+        post_id: { type: integer }
+        sort: { type: string, enum: [old, new] }
+        total: { type: integer }
+        can_moderate: { type: boolean, description: True if you moderate this post's community }
+        comments:
+          type: array
+          items: { $ref: '#/components/schemas/Comment' }
+    CommentCreate:
+      type: object
+      example: { body: Great post!, parent_comment_id: null }
+      required: [body]
+      properties:
+        body: { type: string, maxLength: 3000, example: "Great post!" }
+        parent_comment_id: { type: integer, nullable: true, description: Set to reply to a comment }
+    CommentUpdate:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, maxLength: 3000 }
+    UserComment:
+      type: object
+      description: A comment in a user's comment history.
+      properties:
+        post_id: { type: integer }
+        comment_id: { type: integer }
+        parent_comment_id: { type: integer, nullable: true }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+
+    # ---------- chats ----------
+    Chat:
+      type: object
+      properties:
+        chat_id: { type: integer }
+        created_at: { type: string, format: date-time }
+    ChatListItem:
+      type: object
+      properties:
+        chat_id: { type: integer }
+        other_user_id: { type: integer }
+        username: { type: string }
+        displayname: { type: string }
+        pfp: { type: string, nullable: true }
+    ChatMessage:
+      type: object
+      properties:
+        message_id: { type: integer }
+        sender_id: { type: integer }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+
+    # ---------- search ----------
+    Suggestions:
+      type: object
+      properties:
+        query: { type: string }
+        communities:
+          type: array
+          items:
+            type: object
+            properties:
+              community_id: { type: integer }
+              name: { type: string }
+              member_count: { type: integer }
+        users:
+          type: array
+          items:
+            type: object
+            properties:
+              user_id: { type: integer }
+              username: { type: string }
+              displayname: { type: string }
+              pfp: { type: string, nullable: true }
+              karma: { type: integer }
+    SearchResults:
+      type: object
+      properties:
+        query: { type: string }
+        type: { type: string, enum: [posts, communities, users] }
+        results:
+          type: array
+          description: |
+            posts: post_id, title, snippet, body_length, community, author, score, comment_count, date_of_publish.
+            communities: community_id, name, description, member_count.
+            users: user_id, username, displayname, pfp, karma.
+          items: { type: object }
+        limit: { type: integer }
+        offset: { type: integer }
+        has_more: { type: boolean }
+
+    # ---------- moderation ----------
+    Success:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data: { type: object }
+    Report:
+      type: object
+      properties:
+        report_id: { type: integer }
+        community_id: { type: integer }
+        community_name: { type: string }
+        target_type: { type: string, enum: [post, comment] }
+        post_id: { type: integer }
+        comment_id: { type: integer, nullable: true }
+        reason: { type: string }
+        status:
+          type: string
+          enum: [submitted, investigating, no_violation, violation_found, action_taken, dismissed]
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        post_title: { type: string }
+    ReportQueue:
+      type: object
+      properties:
+        communityId: { type: integer, description: Community queue only }
+        scope: { type: string, example: all, description: Admin queue only }
+        filters:
+          type: object
+          properties:
+            targetType: { type: string }
+            status: { type: string }
+        counts:
+          type: object
+          description: Number of reports per status (total, submitted, investigating, ...)
+          additionalProperties: { type: integer }
+        reports:
+          type: array
+          items: { $ref: '#/components/schemas/Report' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    Pagination:
+      type: object
+      properties:
+        limit: { type: integer }
+        offset: { type: integer }
+        count: { type: integer }
+    PostReportCreate:
+      type: object
+      required: [postId, reason]
+      properties:
+        postId: { type: integer, example: 1 }
+        reason: { type: string, minLength: 5, maxLength: 1000, example: This post is spam. }
+    CommentReportCreate:
+      type: object
+      required: [postId, commentId, reason]
+      properties:
+        postId: { type: integer, example: 1 }
+        commentId: { type: integer, example: 1 }
+        reason: { type: string, minLength: 5, maxLength: 1000, example: Harassing another user. }
+    ModerationDecision:
+      type: object
+      example: { actionType: temporary_suspension, decisionReason: Repeated spam after a warning., removeContent: true, durationDays: 7 }
+      required: [actionType, decisionReason]
+      properties:
+        actionType:
+          type: string
+          enum: [dismiss_report, no_action, temporary_suspension, permanent_suspension]
+        decisionReason: { type: string, minLength: 5, maxLength: 1000, example: "Clear spam, user warned before." }
+        removeContent:
+          type: boolean
+          description: Remove the reported content. Defaults to true for suspensions, false otherwise. Not allowed with dismiss_report.
+        durationDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: temporary_suspension only (or give endDate)
+        endDate:
+          type: string
+          format: date-time
+          description: temporary_suspension only, must be in the future
+    AnalyticsOverview:
+      type: object
+      properties:
+        startDate: { type: string, format: date, nullable: true }
+        endDate: { type: string, format: date, nullable: true }
+        totalPosts: { type: integer }
+        totalComments: { type: integer }
+        totalUpvotes: { type: integer }
+        totalDownvotes: { type: integer }
+        totalVotes: { type: integer }
+        classifiedPosts: { type: integer }
+        totalMembers: { type: integer }
+    AnalyticsActivity:
+      type: object
+      properties:
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        activity:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              posts: { type: integer }
+              comments: { type: integer }
+              upvotes: { type: integer }
+              downvotes: { type: integer }
+    TopicStat:
+      type: object
+      properties:
+        topicId: { type: integer }
+        topicName: { type: string }
+        postCount: { type: integer }
+        avgConfidence: { type: number, nullable: true }
+
+    # ---------- assistant ----------
+    CipherChatRequest:
+      type: object
+      example: { message: "How do I create a community?", history: [], context: { currentPath: / } }
+      required: [message]
+      properties:
+        message: { type: string, maxLength: 1500, example: "How do I create a community?" }
+        history:
+          type: array
+          description: Earlier turns (last 10 are used)
+          items:
+            type: object
+            properties:
+              role: { type: string, enum: [user, assistant] }
+              content: { type: string }
+        context:
+          type: object
+          properties:
+            currentPath: { type: string, example: / }
+    PostSummary:
+      type: object
+      properties:
+        postId: { type: integer }
+        tldr: { type: string }
+        keyPoints:
+          type: array
+          items: { type: string }
+        discussionPulse: { type: string, nullable: true }
+        commentCountAnalyzed: { type: integer }
+        cached: { type: boolean }
+        model: { type: string }
+
+paths:
+  # =================== AUTH ===================
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Create an account and log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, username, password]
+              properties:
+                email: { type: string, format: email, example: "user@example.com" }
+                username: { type: string, example: testuser }
+                password: { type: string, format: password, example: password123 }
+                displayname: { type: string, description: Defaults to username }
+      responses:
+        '201':
+          description: Account created; session cookie set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthUserResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email or username
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                email: { type: string, description: "Email or username", example: user@example.com }
+                username: { type: string, description: Used if email is not sent }
+                password: { type: string, format: password, example: password123 }
+      responses:
+        '200':
+          description: Logged in; session cookie set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthUserResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: The logged-in user
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthUserResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out (destroys the session)
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  # =================== USERS ===================
+  /users/{id}:
+    parameters: [{ $ref: '#/components/parameters/UserIdPath' }]
+    get:
+      tags: [Users]
+      summary: Get a profile
+      description: Your own profile also includes email and dob.
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfileResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Users]
+      summary: Update your profile
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Only these fields are accepted; send at least one.
+              properties:
+                displayname: { type: string, maxLength: 100 }
+                dob: { type: string, format: date, nullable: true }
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfileResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Users]
+      summary: Delete your account (also logs out)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Account deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: You still own communities, or moderation records reference you
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /users/{id}/posts:
+    parameters: [{ $ref: '#/components/parameters/UserIdPath' }]
+    get:
+      tags: [Users]
+      summary: Posts written by a user
+      parameters:
+        - $ref: '#/components/parameters/PostSort'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: One page of posts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{id}/comments:
+    parameters: [{ $ref: '#/components/parameters/UserIdPath' }]
+    get:
+      tags: [Users]
+      summary: Comments written by a user (newest first)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: One page of comments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page: { type: integer }
+                  comments:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserComment' }
+                  hasMore: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{id}/password:
+    parameters: [{ $ref: '#/components/parameters/UserIdPath' }]
+    put:
+      tags: [Users]
+      summary: Change your password
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, format: password }
+                newPassword: { type: string, format: password, minLength: 8 }
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{id}/pfp:
+    parameters: [{ $ref: '#/components/parameters/UserIdPath' }]
+    put:
+      tags: [Users]
+      summary: Upload your profile picture
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [pfp]
+              properties:
+                pfp: { type: string, format: binary, description: "PNG, JPEG, GIF or WebP, max 5 MB" }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfileResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+    delete:
+      tags: [Users]
+      summary: Remove your profile picture
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfileResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # =================== COMMUNITIES ===================
+  /communities:
+    post:
+      tags: [Communities]
+      summary: Create a community (you become its owner)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommunityCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Community' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /communities/joined:
+    get:
+      tags: [Communities]
+      summary: Communities you have joined
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CommunitySummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /communities/popular:
+    get:
+      tags: [Communities]
+      summary: Public communities with the most members
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 25, default: 5 }
+      responses:
+        '200':
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CommunitySummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /communities/{id}:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    get:
+      tags: [Communities]
+      summary: Get a community
+      description: Non-members of a private community only get the basic card.
+      responses:
+        '200':
+          description: Community
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/Community'
+                  - $ref: '#/components/schemas/PrivateCommunityCard'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Communities]
+      summary: Update community settings (owner or moderator)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommunityUpdate' }
+      responses:
+        '200':
+          description: Updated community
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Community' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    put:
+      tags: [Communities]
+      summary: Update community settings (same as PATCH)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommunityUpdate' }
+      responses:
+        '200':
+          description: Updated community
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Community' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Communities]
+      summary: Delete a community (owner or admin)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/image:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    put:
+      tags: [Communities]
+      summary: Upload the community icon (owner only)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ImageUpload' }
+      responses:
+        '200':
+          description: Updated community
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Community' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+    delete:
+      tags: [Communities]
+      summary: Remove the community icon (owner only)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Updated community
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Community' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/banner:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    put:
+      tags: [Communities]
+      summary: Upload the community banner (owner only)
+      description: The file still goes in the `image` field.
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ImageUpload' }
+      responses:
+        '200':
+          description: Updated community
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Community' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+    delete:
+      tags: [Communities]
+      summary: Remove the community banner (owner only)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Updated community
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Community' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/join:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    post:
+      tags: [Communities]
+      summary: Join a community
+      description: Public communities are joined at once. For private ones a join request is sent (202).
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Joined (or already a member)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '202':
+          description: Join request sent (private community)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/leave:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    delete:
+      tags: [Communities]
+      summary: Leave a community (the owner cannot leave)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Left
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /communities/{id}/rules:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    get:
+      tags: [Community rules]
+      summary: List a community's rules
+      description: Private communities' rules are only visible to members.
+      responses:
+        '200':
+          description: Rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Rule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Community rules]
+      summary: Add a rule (owner or moderator)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/RuleInput'
+                - required: [title]
+      responses:
+        '201':
+          description: Created rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/rules/{ruleId}:
+    parameters:
+      - $ref: '#/components/parameters/CommunityIdPath'
+      - $ref: '#/components/parameters/RuleIdPath'
+    patch:
+      tags: [Community rules]
+      summary: Edit a rule (owner or moderator)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RuleInput' }
+      responses:
+        '200':
+          description: Updated rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Community rules]
+      summary: Edit a rule (same as PATCH)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RuleInput' }
+      responses:
+        '200':
+          description: Updated rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Community rules]
+      summary: Delete a rule (owner or moderator)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /communities/{id}/moderators:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    get:
+      tags: [Community moderators & join requests]
+      summary: List the owner and moderators
+      responses:
+        '200':
+          description: Moderators
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owner_id: { type: integer }
+                  moderators:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id: { type: integer }
+                        username: { type: string }
+                        displayname: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/moderators/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/CommunityIdPath'
+      - $ref: '#/components/parameters/TargetUserIdPath'
+    post:
+      tags: [Community moderators & join requests]
+      summary: Make a member a moderator (owner only)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Moderator added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Community moderators & join requests]
+      summary: Remove a moderator (owner only)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Moderator removed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/requests:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    get:
+      tags: [Community moderators & join requests]
+      summary: Pending join requests (owner or moderator)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requests:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id: { type: integer }
+                        username: { type: string }
+                        displayname: { type: string }
+                        requested_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/requests/{userId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/CommunityIdPath'
+      - $ref: '#/components/parameters/TargetUserIdPath'
+    post:
+      tags: [Community moderators & join requests]
+      summary: Approve a join request (owner or moderator)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/requests/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/CommunityIdPath'
+      - $ref: '#/components/parameters/TargetUserIdPath'
+    delete:
+      tags: [Community moderators & join requests]
+      summary: Reject a join request (owner or moderator)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /communities/{id}/request:
+    parameters: [{ $ref: '#/components/parameters/CommunityIdPath' }]
+    delete:
+      tags: [Community moderators & join requests]
+      summary: Cancel your own join request
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # =================== POSTS ===================
+  /post:
+    get:
+      tags: [Posts]
+      summary: List a community's posts
+      parameters:
+        - name: communityId
+          in: query
+          required: true
+          schema: { type: integer, example: 1 }
+        - $ref: '#/components/parameters/PostSort'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: One page of posts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Posts]
+      summary: Create a post (you must be a member of the community)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostCreate' }
+      responses:
+        '201':
+          description: Created post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /post/media:
+    post:
+      tags: [Posts]
+      summary: Upload an image or video for a post
+      description: Returns a URL to put in `media` when creating the post.
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG, JPEG, GIF, WebP, MP4 or WebM, max 50 MB
+      responses:
+        '201':
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string }
+                  type: { type: string, enum: [image, video] }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+  /post/{id}:
+    parameters: [{ $ref: '#/components/parameters/PostIdPath' }]
+    get:
+      tags: [Posts]
+      summary: Get one post
+      description: Posts in private communities return 404 to non-members.
+      responses:
+        '200':
+          description: Post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Posts]
+      summary: Edit your post (author only)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostUpdate' }
+      responses:
+        '200':
+          description: Updated post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Posts]
+      summary: Edit your post (same as PATCH)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostUpdate' }
+      responses:
+        '200':
+          description: Updated post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Posts]
+      summary: Delete a post
+      description: The author deletes it for good; a moderator of the community hides it (is_removed).
+      security: [{ cookieAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # =================== VOTES ===================
+  /posts/{id}/vote:
+    parameters: [{ $ref: '#/components/parameters/PostIdPath' }]
+    post:
+      tags: [Votes]
+      summary: Upvote or downvote a post (replaces your previous vote)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoteInput' }
+      responses:
+        '200':
+          description: New score
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Score' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Votes]
+      summary: Remove your vote on a post
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: New score
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Score' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /posts/{id}/score:
+    parameters: [{ $ref: '#/components/parameters/PostIdPath' }]
+    get:
+      tags: [Votes]
+      summary: A post's score (and your vote, when logged in)
+      responses:
+        '200':
+          description: Score
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Score' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /posts/{id}/comments/{commentId}/vote:
+    parameters:
+      - $ref: '#/components/parameters/PostIdPath'
+      - $ref: '#/components/parameters/CommentIdPath'
+    post:
+      tags: [Votes]
+      summary: Upvote or downvote a comment
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoteInput' }
+      responses:
+        '200':
+          description: New score
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Score' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Votes]
+      summary: Remove your vote on a comment
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: New score
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Score' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # =================== COMMENTS ===================
+  /posts/{postId}/comments:
+    parameters: [{ $ref: '#/components/parameters/PostIdParam' }]
+    get:
+      tags: [Comments]
+      summary: All comments of a post, as a tree
+      parameters:
+        - name: sort
+          in: query
+          schema: { type: string, enum: [old, new], default: old }
+      responses:
+        '200':
+          description: Comment tree
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommentTree' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Comments]
+      summary: Comment on a post, or reply to a comment
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentCreate' }
+      responses:
+        '201':
+          description: Created comment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /posts/{postId}/comments/{commentId}:
+    parameters:
+      - $ref: '#/components/parameters/PostIdParam'
+      - $ref: '#/components/parameters/CommentIdPath'
+    patch:
+      tags: [Comments]
+      summary: Edit your comment (author only)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentUpdate' }
+      responses:
+        '200':
+          description: Updated comment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Comments]
+      summary: Delete a comment
+      description: The author deletes it; a moderator removes it.
+      security: [{ cookieAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # =================== CHATS ===================
+  /chats:
+    get:
+      tags: [Chats]
+      summary: Your chats (most recent first)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Chats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chats:
+                    type: array
+                    items: { $ref: '#/components/schemas/ChatListItem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Chats]
+      summary: Open a chat with a user (creates it if needed)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: integer, example: 2 }
+      responses:
+        '200':
+          description: The chat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chat: { $ref: '#/components/schemas/Chat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /chats/{chatId}/messages:
+    parameters: [{ $ref: '#/components/parameters/ChatIdPath' }]
+    get:
+      tags: [Chats]
+      summary: Messages of a chat
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: after
+          in: query
+          description: Only messages with a higher message_id
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Chats]
+      summary: Send a message
+      description: Also emits `new message` over Socket.IO to the chat room.
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 10000, example: "Hi!" }
+      responses:
+        '201':
+          description: Sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { $ref: '#/components/schemas/ChatMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /chats/{chatId}/messages/{messageId}:
+    parameters:
+      - $ref: '#/components/parameters/ChatIdPath'
+      - name: messageId
+        in: path
+        required: true
+        schema: { type: integer }
+    delete:
+      tags: [Chats]
+      summary: Delete one of your messages
+      description: Also emits `deleted message` over Socket.IO.
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # =================== SEARCH ===================
+  /search:
+    get:
+      tags: [Search]
+      summary: Search posts (semantic), communities or users
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100, example: javascript }
+        - name: type
+          in: query
+          schema: { type: string, enum: [posts, communities, users], default: posts }
+        - $ref: '#/components/parameters/Limit100'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Results
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResults' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '503':
+          description: The embedding service (recommender) is down
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /search/suggest:
+    get:
+      tags: [Search]
+      summary: Search-as-you-type suggestions (communities and users)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100, example: web }
+      responses:
+        '200':
+          description: Suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Suggestions' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  # =================== RECOMMENDATIONS ===================
+  /recommendations/feed:
+    get:
+      tags: [Recommendations]
+      summary: The "For you" feed
+      description: Personalised when logged in, hot posts otherwise (or when the recommender is down).
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  posts:
+                    type: array
+                    items: { $ref: '#/components/schemas/Post' }
+        '500': { $ref: '#/components/responses/ServerError' }
+
+  # =================== MODERATION - REPORTS ===================
+  /moderation/reports/regulations:
+    get:
+      tags: [Moderation - Reports]
+      summary: Platform-wide regulations (shown when reporting)
+      responses:
+        '200':
+          description: Active regulations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      regulations:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            regulation_id: { type: integer }
+                            title: { type: string }
+                            rule_text: { type: string }
+                            severity: { type: string }
+                            version: { type: integer }
+  /moderation/reports/posts:
+    post:
+      tags: [Moderation - Reports]
+      summary: Report a post
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostReportCreate' }
+      responses:
+        '201':
+          description: Report created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /moderation/reports/comments:
+    post:
+      tags: [Moderation - Reports]
+      summary: Report a comment
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentReportCreate' }
+      responses:
+        '201':
+          description: Report created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /moderation/reports/my:
+    get:
+      tags: [Moderation - Reports]
+      summary: Reports you submitted
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ReportTargetType'
+        - $ref: '#/components/parameters/Limit100'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Your reports
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      reports:
+                        type: array
+                        items: { $ref: '#/components/schemas/Report' }
+                      pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /moderation/reports/all:
+    get:
+      tags: [Moderation - Reports]
+      summary: Report queue across all communities (admin only)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ReportTargetType'
+        - $ref: '#/components/parameters/ReportStatusFilter'
+        - $ref: '#/components/parameters/Limit100'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Queue
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/ReportQueue' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/reports/communities/{communityId}:
+    parameters: [{ $ref: '#/components/parameters/ModCommunityIdPath' }]
+    get:
+      tags: [Moderation - Reports]
+      summary: A community's report queue (moderator)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ReportTargetType'
+        - $ref: '#/components/parameters/ReportStatusFilter'
+        - $ref: '#/components/parameters/Limit100'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Queue
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/ReportQueue' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/reports/communities/{communityId}/{reportId}:
+    parameters:
+      - $ref: '#/components/parameters/ModCommunityIdPath'
+      - $ref: '#/components/parameters/ReportIdPath'
+    get:
+      tags: [Moderation - Reports]
+      summary: One report with the regulations to judge it by (moderator)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Report detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      report: { $ref: '#/components/schemas/Report' }
+                      activeRegulations:
+                        type: array
+                        items: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /moderation/reports/communities/{communityId}/{reportId}/evaluate:
+    parameters:
+      - $ref: '#/components/parameters/ModCommunityIdPath'
+      - $ref: '#/components/parameters/ReportIdPath'
+    post:
+      tags: [Moderation - Reports]
+      summary: Ask the AI for an advisory evaluation of a report (moderator)
+      description: Saves the evaluation and moves the report to violation_found, no_violation or investigating.
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Saved evaluation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    description: finding (violation | no_violation | uncertain), regulation_findings, evidence, explanation, confidence, model_name
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502':
+          description: The AI provider returned an invalid answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /moderation/reports/communities/{communityId}/{reportId}/status:
+    parameters:
+      - $ref: '#/components/parameters/ModCommunityIdPath'
+      - $ref: '#/components/parameters/ReportIdPath'
+    patch:
+      tags: [Moderation - Reports]
+      summary: Set a report back to submitted or investigating (moderator)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [submitted, investigating] }
+      responses:
+        '200':
+          description: Updated report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Report' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /moderation/reports/communities/{communityId}/{reportId}/decision:
+    parameters:
+      - $ref: '#/components/parameters/ModCommunityIdPath'
+      - $ref: '#/components/parameters/ReportIdPath'
+    post:
+      tags: [Moderation - Reports]
+      summary: Resolve a report with a decision (moderator)
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModerationDecision' }
+      responses:
+        '200':
+          description: Decision applied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /moderation/reports/communities/{communityId}/{reportId}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/ModCommunityIdPath'
+      - $ref: '#/components/parameters/ReportIdPath'
+    post:
+      tags: [Moderation - Reports]
+      summary: Reopen a dismissed report (moderator)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: Reopened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # =================== MODERATION - ANALYTICS ===================
+  /moderation/analytics/communities:
+    get:
+      tags: [Moderation - Analytics]
+      summary: Communities you moderate
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          description: You and your communities
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        type: object
+                        nullable: true
+                        properties:
+                          userId: { type: integer }
+                          username: { type: string }
+                          displayname: { type: string }
+                          role: { type: string }
+                      communities:
+                        type: array
+                        items: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /moderation/analytics/all/overview:
+    get:
+      tags: [Moderation - Analytics]
+      summary: Platform totals (admin only)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Range'
+      responses:
+        '200':
+          description: Overview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AnalyticsOverview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/analytics/all/activity:
+    get:
+      tags: [Moderation - Analytics]
+      summary: Platform daily activity (admin only)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: Activity per day
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AnalyticsActivity' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/analytics/all/topics:
+    get:
+      tags: [Moderation - Analytics]
+      summary: Platform topic distribution (admin only)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Range'
+      responses:
+        '200':
+          description: Topics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/TopicStat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/analytics/all/trending:
+    get:
+      tags: [Moderation - Analytics]
+      summary: Platform trending topics (admin only)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TrendingLimit'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Range'
+      responses:
+        '200':
+          description: Top topics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/TopicStat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/analytics/{communityId}/overview:
+    parameters: [{ $ref: '#/components/parameters/ModCommunityIdPath' }]
+    get:
+      tags: [Moderation - Analytics]
+      summary: Community totals (moderator)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Range'
+      responses:
+        '200':
+          description: Overview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AnalyticsOverview' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/analytics/{communityId}/activity:
+    parameters: [{ $ref: '#/components/parameters/ModCommunityIdPath' }]
+    get:
+      tags: [Moderation - Analytics]
+      summary: Community daily activity (moderator)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: Activity per day
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AnalyticsActivity' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/analytics/{communityId}/topics:
+    parameters: [{ $ref: '#/components/parameters/ModCommunityIdPath' }]
+    get:
+      tags: [Moderation - Analytics]
+      summary: Community topic distribution (moderator)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Range'
+      responses:
+        '200':
+          description: Topics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/TopicStat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /moderation/analytics/{communityId}/trending:
+    parameters: [{ $ref: '#/components/parameters/ModCommunityIdPath' }]
+    get:
+      tags: [Moderation - Analytics]
+      summary: Community trending topics (moderator)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/TrendingLimit'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/Range'
+      responses:
+        '200':
+          description: Top topics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/TopicStat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # =================== ASSISTANT ===================
+  /assistant/cipher/chat:
+    post:
+      tags: [Assistant]
+      summary: Chat with Cipher, the site assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CipherChatRequest' }
+      responses:
+        '200':
+          description: Reply
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      reply: { type: string }
+                      model: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /assistant/posts/{postId}/summarize:
+    parameters: [{ $ref: '#/components/parameters/PostIdParam' }]
+    post:
+      tags: [Assistant]
+      summary: AI summary of a post and its discussion
+      description: The post body must be at least 250 characters. Summaries are cached for 10 minutes.
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PostSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
