@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import PostCard from '../components/PostCard.jsx'
 import { fetchUserByUsername, fetchUserComments, fetchUserPosts } from '../api/user.js'
 import { deletePost, votePost } from '../api/post.js'
+import { startChat } from '../api/chat.js'
 import { joinCommunity, NOT_LOGGED_IN } from '../api/community.js'
 import { useJoinedCommunities } from '../joinedCommunities.js'
 import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
@@ -45,6 +46,10 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   const [commentsPage, setCommentsPage] = useState(1)
   const [hasMoreComments, setHasMoreComments] = useState(false)
   const [listError, setListError] = useState(false)
+  // the Message button: true while the chat is being opened, and the error to show under it
+  const [isOpeningChat, setIsOpeningChat] = useState(false)
+  const [chatError, setChatError] = useState('')
+  const navigate = useNavigate()
   // shared list of the communities the viewer joined, their posts don't show a Join button
   const { isJoined, reloadJoined } = useJoinedCommunities()
 
@@ -198,6 +203,28 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
     isOwnProfile = true
   }
 
+  // opens (or creates) the chat with this user, logged out users get the log in pop up
+  const handleMessage = async () => {
+    if (!currentUser) {
+      onOpenAuth('login')
+      return
+    }
+    setIsOpeningChat(true)
+    setChatError('')
+    try {
+      const chat = await startChat(user.user_id)
+      navigate('/chat/' + chat.chat_id)
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setChatError(err.message)
+      }
+    } finally {
+      setIsOpeningChat(false)
+    }
+  }
+
   // the Overview tab: posts and comments together, newest first
   const overviewItems = []
   for (const post of posts) {
@@ -287,6 +314,14 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
             <h1 className="profile-name">{user.displayname}</h1>
             <p className="profile-username">u/{user.username}</p>
           </div>
+          {!isOwnProfile && (
+            <div className="profile-message">
+              <button type="button" className="btn btn-primary" onClick={handleMessage} disabled={isOpeningChat}>
+                {isOpeningChat ? 'Opening…' : 'Message'}
+              </button>
+              {chatError !== '' && <p className="profile-message-error">{chatError}</p>}
+            </div>
+          )}
         </header>
 
         <div className="profile-tabs">
