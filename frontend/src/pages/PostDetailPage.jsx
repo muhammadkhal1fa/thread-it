@@ -4,7 +4,8 @@ import LoginPanel from '../components/LoginPanel.jsx'
 import LeftNav from '../components/LeftNav.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import CommentTree, { CommentBox } from '../components/CommentTree.jsx'
-import { UpArrow, DownArrow, CommentIcon, ShareIcon } from '../components/postCardIcons.jsx'
+import ReportCommentModal from '../moderation/components/ReportCommentModal.jsx'
+import { UpArrow, DownArrow, CommentIcon, ShareIcon, DotsIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
 import { createComment, deleteComment, deletePost, editComment, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
 import { formatCount, timeAgo } from '../utils/format.js'
@@ -111,6 +112,32 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [reportingTarget, setReportingTarget] = useState(null)
+  const [isPostMenuOpen, setIsPostMenuOpen] = useState(false)
+  const postMenuRef = useRef(null)
+
+  useEffect(() => {
+    if (!isPostMenuOpen) return
+
+    const handleClickOutside = (event) => {
+      if (postMenuRef.current && !postMenuRef.current.contains(event.target)) {
+        setIsPostMenuOpen(false)
+      }
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsPostMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isPostMenuOpen])
 
   // editing / deleting your own post (only the body can change, the backend keeps the title)
   const [isEditing, setIsEditing] = useState(openEditor)
@@ -499,6 +526,45 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                   u/{post.author.username}
                 </Link>
               </div>
+
+              {!post.can_edit && (!currentUser || Number(currentUser.user_id) !== Number(post.author?.user_id)) && (
+                <div className="post-detail-more-wrapper" ref={postMenuRef}>
+                  <button
+                    type="button"
+                    className={isPostMenuOpen ? 'post-detail-more open' : 'post-detail-more'}
+                    aria-label="More post options"
+                    aria-haspopup="menu"
+                    aria-expanded={isPostMenuOpen}
+                    onClick={() => setIsPostMenuOpen((prev) => !prev)}
+                  >
+                    <DotsIcon />
+                  </button>
+
+                  {isPostMenuOpen && (
+                    <div className="post-detail-more-menu" role="menu">
+                      <button
+                        type="button"
+                        className="post-detail-more-item report"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsPostMenuOpen(false)
+                          if (!currentUser) {
+                            onOpenAuth('login')
+                            return
+                          }
+                          setReportingTarget({ type: 'post', post })
+                        }}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                          <line x1="4" y1="22" x2="4" y2="15" />
+                        </svg>
+                        <span>Report</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <h1 className="post-detail-title" dir="auto">{post.title}</h1>
@@ -645,12 +711,30 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
               onEdit={handleEditComment}
               onDelete={handleDeleteComment}
               canModerate={canModerate}
+              onReport={(comment) => {
+                if (!currentUser) {
+                  onOpenAuth('login')
+                  return
+                }
+                setReportingTarget({ type: 'comment', comment })
+              }}
             />
           </section>
         </div>
 
         {community && <CommunitySidebar community={community} />}
       </main>
+
+      {reportingTarget && (
+        <ReportCommentModal
+          targetType={reportingTarget.type}
+          postId={post.post_id}
+          comment={reportingTarget.comment || null}
+          post={reportingTarget.post || null}
+          onClose={() => setReportingTarget(null)}
+          onAuthRequired={onOpenAuth}
+        />
+      )}
     </div>
   )
 }
