@@ -1,5 +1,6 @@
 const postService = require("./post.service");
 const communityService = require("../communities/community.service");
+const postStorage = require("./post.storage");
 
 const MAX_TAG_MASK = 0b111;
 
@@ -253,4 +254,27 @@ const remove = async (req, res) => {
     return res.status(500).json({ error: "Internal server error" });
   }
 };
-module.exports = { create, getById, list, update, remove };
+
+//upload an image or video to the bucket, the url it sends back goes in image / video when creating the post
+const uploadMedia = async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'Provide a file in the "file" field' });
+  }
+
+  const format = postStorage.getMediaFormat(req.file.buffer);
+  if (!format) {
+    return res
+      .status(400)
+      .json({ error: "File must be a PNG, JPEG, GIF or WebP image, or an MP4 or WebM video" });
+  }
+
+  try {
+    const url = await postStorage.uploadPostMedia(req.session.userId, req.file.buffer, format);
+    return res.status(201).json({ url, type: format.kind });
+  } catch (err) {
+    console.error("Error uploading post media:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+module.exports = { create, getById, list, update, remove, uploadMedia };

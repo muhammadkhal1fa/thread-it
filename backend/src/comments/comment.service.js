@@ -20,7 +20,11 @@ const getCommentsByPost = async (postId) => {
       `SELECT c.comment_id, c.parent_comment_id, c.depth, c.body,
               c.reply_count, c.is_deleted, c.is_removed,
               c.created_at, c.updated_at,
-              c.author_id, u.username, u.displayname, u.pfp
+              c.author_id, u.username, u.displayname, u.pfp,
+              (SELECT COUNT(*) FROM comment_votes v
+               WHERE v.post_id = c.post_id AND v.comment_id = c.comment_id AND v.vote_type = 1)::int AS upvotes,
+              (SELECT COUNT(*) FROM comment_votes v
+               WHERE v.post_id = c.post_id AND v.comment_id = c.comment_id AND v.vote_type = -1)::int AS downvotes
        FROM comments c
        LEFT JOIN users u ON u.user_id = c.author_id
        WHERE c.post_id = $1
@@ -28,6 +32,31 @@ const getCommentsByPost = async (postId) => {
       [postId],
     );
     return result.rows;
+  });
+};
+
+// adds user_vote (1, -1 or 0) to every comment row: how the logged in user voted on it
+// not inside getCommentsByPost because that one is cached for everyone
+const addUserVotes = async (rows, postId, userId) => {
+  const votes = new Map();
+  if (userId) {
+    const result = await pool.query(
+      `SELECT comment_id, vote_type
+       FROM comment_votes
+       WHERE post_id = $1 AND user_id = $2`,
+      [postId, userId],
+    );
+    result.rows.forEach((vote) => {
+      votes.set(vote.comment_id, vote.vote_type);
+    });
+  }
+
+  return rows.map((row) => {
+    let userVote = 0;
+    if (votes.has(row.comment_id)) {
+      userVote = votes.get(row.comment_id);
+    }
+    return { ...row, user_vote: userVote };
   });
 };
 
@@ -152,8 +181,8 @@ const createComment = async (postId, userId, text, parentId) => {
       [userId],
     );
 
-    // the comment row + its author's info, for toNode
-    return { ...insertResult.rows[0], ...userResult.rows[0] };
+    // the comment row + its author's info, for toNode (a new comment has no votes yet)
+    return { ...insertResult.rows[0], ...userResult.rows[0], upvotes: 0, downvotes: 0, user_vote: 0 };
   });
 
   // 5. only after COMMIT: clear the cached comments of this post
@@ -179,6 +208,10 @@ const toNode = (row, userId) => ({
   is_deleted: row.is_deleted,
   is_removed: row.is_removed,
   reply_count: row.reply_count,
+  upvotes: row.upvotes,
+  downvotes: row.downvotes,
+  score: row.upvotes - row.downvotes,
+  user_vote: row.user_vote,
   can_edit: userId !== undefined && row.author_id === userId,
   replies: [],
 });
@@ -187,8 +220,54 @@ const toNode = (row, userId) => ({
 
 
 
+// all comments one user wrote, newest first, for their profile page ($2 = the viewer, null if logged out)
+// skips deleted and removed comments, removed posts, and private communities the viewer isn't in
+const getCommentsByAuthor = async (authorId, viewerId, limit, offset) => {
+  const result = await pool.query(
+    `SELECT c.post_id, c.comment_id, c.parent_comment_id, c.body,
+            c.created_at, c.updated_at,
+            p.title AS post_title,
+            cm.community_id, cm.name AS community_name,
+            parent_author.username AS parent_username
+     FROM comments c
+     JOIN posts p ON p.post_id = c.post_id
+     JOIN communities cm ON cm.community_id = p.community_id
+     LEFT JOIN comments parent
+       ON parent.post_id = c.post_id AND parent.comment_id = c.parent_comment_id
+     LEFT JOIN users parent_author ON parent_author.user_id = parent.author_id
+     WHERE c.author_id = $1
+       AND c.is_deleted = FALSE AND c.is_removed = FALSE
+       AND p.is_removed = FALSE
+       AND (cm.visibility = 'public'
+            OR EXISTS (SELECT 1 FROM community_members m
+                       WHERE m.community_id = cm.community_id AND m.user_id = $2))
+     ORDER BY c.created_at DESC, c.post_id DESC, c.comment_id DESC
+     LIMIT $3 OFFSET $4`,
+    [authorId, viewerId ?? null, limit, offset],
+  );
+
+  return result.rows.map((row) => ({
+    post_id: row.post_id,
+    comment_id: row.comment_id,
+    body: row.body,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    replied_to: row.parent_username, // null for a top level comment
+    post: {
+      post_id: row.post_id,
+      title: row.post_title,
+    },
+    community: {
+      community_id: row.community_id,
+      name: row.community_name,
+    },
+  }));
+};
+
 module.exports = {
   getCommentsByPost,
+  getCommentsByAuthor,
+  addUserVotes,
   buildCommentTree,
   maskTree,
   countTree,

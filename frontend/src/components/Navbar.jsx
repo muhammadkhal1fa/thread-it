@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import SearchBar from './SearchBar.jsx'
+import { fetchUser } from '../api/user.js'
+import { getUserIcon } from '../utils/format.js'
 import './Navbar.css'
 
 export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
@@ -8,7 +10,24 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
   // menu here is the more options button (the three beeg dots)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(false)
+  // the logged in user's profile picture, remembered with whose it is
+  const [avatar, setAvatar] = useState({ userId: null, url: '' })
   const menuRef = useRef(null)
+
+  // /auth/me doesn't include the profile picture, so load it from the user's profile
+  useEffect(() => {
+    if (!currentUser) return
+
+    const loadAvatar = async () => {
+      try {
+        const user = await fetchUser(currentUser.user_id)
+        setAvatar({ userId: currentUser.user_id, url: getUserIcon(user.pfp) })
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    loadAvatar()
+  }, [currentUser])
 
   // while the dropdown is open, close it when the user clicks anywhere outside it
   useEffect(() => {
@@ -26,6 +45,12 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
       document.removeEventListener('mousedown', handleClickOutside)
     }
   }, [isMenuOpen])
+
+  // until this user's picture has loaded, show the default icon
+  let avatarUrl = '/user-icon.png'
+  if (currentUser && avatar.userId === currentUser.user_id) {
+    avatarUrl = avatar.url
+  }
 
   return (
     // main logo
@@ -74,17 +99,46 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
         )}
 
         <div className="navbar-more-wrapper" ref={menuRef}>
-          <button
-            type="button"
-            className={isMenuOpen ? 'navbar-more open' : 'navbar-more'}
-            onClick={() => setIsMenuOpen((prev) => !prev)}
-          >
-            •••
-          </button>
+          {/* logged in users open the menu from their profile picture, everyone else from the dots */}
+          {currentUser ? (
+            <button
+              type="button"
+              className={isMenuOpen ? 'navbar-avatar open' : 'navbar-avatar'}
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+            >
+              <img src={avatarUrl} alt={currentUser.username} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={isMenuOpen ? 'navbar-more open' : 'navbar-more'}
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+            >
+              •••
+            </button>
+          )}
 
           {/* drop down menu is shown only when menu is open*/}
           {isMenuOpen && (
             <div className="navbar-more-menu" role="menu">
+              {currentUser && (
+                <button
+                  type="button"
+                  className="navbar-more-item"
+                  onClick={() => {
+                    setIsMenuOpen(false)
+                    navigate('/u/' + encodeURIComponent(currentUser.username))
+                  }}
+                >
+                  <span className="navbar-more-item-content">
+                    <img className="navbar-more-avatar" src={avatarUrl} alt="" />
+                    <span>
+                      <span className="navbar-more-item-title">View Profile</span>
+                      <span className="navbar-more-item-sub">u/{currentUser.username}</span>
+                    </span>
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 className="navbar-more-item"

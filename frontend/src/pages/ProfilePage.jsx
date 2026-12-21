@@ -1,0 +1,323 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import PostCard from '../components/PostCard.jsx'
+import { fetchUserByUsername, fetchUserComments, fetchUserPosts } from '../api/user.js'
+import { votePost } from '../api/post.js'
+import { joinCommunity, NOT_LOGGED_IN } from '../api/community.js'
+import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
+import './ProfilePage.css'
+
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'posts', label: 'Posts' },
+  { id: 'comments', label: 'Comments' },
+]
+
+// '5y ago' -> '5y', used for how old the account is
+function accountAge(createdAt) {
+  const ago = timeAgo(createdAt)
+  if (ago === 'just now') return 'New'
+  return ago.replace(' ago', '')
+}
+
+// 'Jan 5, 2024'
+function formatDate(dateText) {
+  return new Date(dateText).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+export default function ProfilePage({ username, currentUser, onOpenAuth }) {
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
+  // '' when fine, otherwise the message to show instead of the profile
+  const [error, setError] = useState('')
+  const [activeTab, setActiveTab] = useState('overview')
+
+  // the pages of posts and comments loaded so far
+  const [posts, setPosts] = useState([])
+  const [postsPage, setPostsPage] = useState(1)
+  const [hasMorePosts, setHasMorePosts] = useState(false)
+  const [comments, setComments] = useState([])
+  const [commentsPage, setCommentsPage] = useState(1)
+  const [hasMoreComments, setHasMoreComments] = useState(false)
+  const [listError, setListError] = useState(false)
+
+  // runs once when the page opens (App gives every username its own page)
+  useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const found = await fetchUserByUsername(username)
+        if (found === null) {
+          setError('Sorry, nobody on thread-it goes by that name.')
+          return
+        }
+        setUser(found)
+
+        // first page of both lists, the Overview tab mixes them
+        try {
+          const postData = await fetchUserPosts(found.user_id, 1)
+          const commentData = await fetchUserComments(found.user_id, 1)
+          setPosts(postData.posts)
+          setHasMorePosts(postData.hasMore)
+          setComments(commentData.comments)
+          setHasMoreComments(commentData.hasMore)
+        } catch (err) {
+          console.error(err)
+          setListError(true)
+        }
+      } catch (err) {
+        console.error(err)
+        setError("Couldn't load this profile.")
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadUser()
+  }, [username])
+
+  const loadMorePosts = async () => {
+    try {
+      const data = await fetchUserPosts(user.user_id, postsPage + 1)
+      setPosts([...posts, ...data.posts])
+      setPostsPage(postsPage + 1)
+      setHasMorePosts(data.hasMore)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const loadMoreComments = async () => {
+    try {
+      const data = await fetchUserComments(user.user_id, commentsPage + 1)
+      setComments([...comments, ...data.comments])
+      setCommentsPage(commentsPage + 1)
+      setHasMoreComments(data.hasMore)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleVote = async (postId, value) => {
+    try {
+      await votePost(postId, value)
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        console.error(err)
+      }
+      return
+    }
+
+    // update only the voted post: new vote + new score
+    setPosts(
+      posts.map((post) => {
+        if (post.post_id !== postId) return post
+        return { ...post, user_vote: value, score: post.score - post.user_vote + value }
+      }),
+    )
+  }
+
+  const handleJoin = async (communityId) => {
+    try {
+      await joinCommunity(communityId)
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
+      console.error(err)
+    }
+  }
+
+  if (loading) {
+    return <main className="profile-page"><p className="profile-message">Loading…</p></main>
+  }
+
+  if (error !== '') {
+    return (
+      <main className="profile-page">
+        <div className="profile-message">
+          <h1>u/{username}</h1>
+          <p>{error}</p>
+          <Link to="/">Go home</Link>
+        </div>
+      </main>
+    )
+  }
+
+  let isOwnProfile = false
+  if (currentUser && currentUser.user_id === user.user_id) {
+    isOwnProfile = true
+  }
+
+  // the Overview tab: posts and comments together, newest first
+  const overviewItems = []
+  for (const post of posts) {
+    overviewItems.push({ key: 'post-' + post.post_id, date: post.date_of_publish, post: post })
+  }
+  for (const comment of comments) {
+    overviewItems.push({ key: 'comment-' + comment.post_id + '-' + comment.comment_id, date: comment.created_at, comment: comment })
+  }
+  overviewItems.sort((a, b) => new Date(b.date) - new Date(a.date))
+
+  const renderComment = (comment) => (
+    <ProfileComment
+      key={comment.post_id + '-' + comment.comment_id}
+      comment={comment}
+      username={user.username}
+    />
+  )
+
+  let feed = null
+  if (listError) {
+    feed = <p className="profile-empty">Couldn't load posts and comments.</p>
+  } else if (activeTab === 'posts') {
+    if (posts.length === 0) {
+      feed = <p className="profile-empty">u/{user.username} hasn't posted yet.</p>
+    } else {
+      feed = (
+        <>
+          {posts.map((post) => (
+            <PostCard key={post.post_id} post={post} onVote={handleVote} onJoin={handleJoin} />
+          ))}
+          {hasMorePosts && <ShowMoreButton onClick={loadMorePosts} />}
+        </>
+      )
+    }
+  } else if (activeTab === 'comments') {
+    if (comments.length === 0) {
+      feed = <p className="profile-empty">u/{user.username} hasn't commented yet.</p>
+    } else {
+      feed = (
+        <>
+          {comments.map(renderComment)}
+          {hasMoreComments && <ShowMoreButton onClick={loadMoreComments} />}
+        </>
+      )
+    }
+  } else if (overviewItems.length === 0) {
+    feed = <p className="profile-empty">u/{user.username} hasn't posted or commented yet.</p>
+  } else {
+    feed = overviewItems.map((item) => {
+      if (item.post) {
+        return <PostCard key={item.key} post={item.post} onVote={handleVote} onJoin={handleJoin} />
+      }
+      return renderComment(item.comment)
+    })
+  }
+
+  return (
+    <main className="profile-page">
+      <div className="profile-main">
+        <header className="profile-header">
+          <img
+            className="profile-avatar"
+            src={getUserIcon(user.pfp)}
+            alt=""
+            onError={(e) => {
+              // the stored picture is missing or broken: use the default icon
+              if (!e.target.src.endsWith('/user-icon.png')) e.target.src = '/user-icon.png'
+            }}
+          />
+          <div>
+            <h1 className="profile-name">{user.displayname}</h1>
+            <p className="profile-username">u/{user.username}</p>
+          </div>
+        </header>
+
+        <div className="profile-tabs">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={tab.id === activeTab ? 'profile-tab active' : 'profile-tab'}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="profile-feed">
+          {feed}
+        </div>
+      </div>
+
+      <aside className="profile-card">
+        <div className="profile-card-banner" />
+
+        <div className="profile-card-body">
+          <div className="profile-card-top">
+            <h2 className="profile-card-name">{user.displayname}</h2>
+            {isOwnProfile && (
+              <Link className="btn btn-grey profile-card-edit" to="/settings">Edit profile</Link>
+            )}
+          </div>
+
+          <div className="profile-stats">
+            <Stat value={formatCount(user.karma)} label="Karma" />
+            <Stat value={formatCount(user.contributions)} label="Contributions" />
+            <Stat value={formatCount(user.posts)} label="Posts" />
+            <Stat value={formatCount(user.comments)} label="Comments" />
+            <Stat value={accountAge(user.created_at)} label="thread-it Age" />
+            <Stat value={formatDate(user.created_at)} label="Joined" />
+          </div>
+        </div>
+      </aside>
+    </main>
+  )
+}
+
+// one comment in the list: where it was left, who it replied to, and the text
+function ProfileComment({ comment, username }) {
+  const communityUrl = '/t/' + encodeURIComponent(comment.community.name)
+  const postUrl = '/post/' + comment.post.post_id
+
+  return (
+    <article className="profile-comment">
+      <div className="profile-comment-place">
+        <Link className="profile-comment-community" to={communityUrl}>t/{comment.community.name}</Link>
+        <span className="profile-comment-dot">•</span>
+        <Link className="profile-comment-post" to={postUrl}>{comment.post.title}</Link>
+      </div>
+
+      <div className="profile-comment-meta">
+        <span className="profile-comment-author">{username}</span>
+        {comment.replied_to ? (
+          <>
+            {' replied to '}
+            <Link className="profile-comment-author" to={'/u/' + encodeURIComponent(comment.replied_to)}>
+              {comment.replied_to}
+            </Link>
+          </>
+        ) : (
+          ' commented'
+        )}
+        {' '}{timeAgo(comment.created_at)}
+      </div>
+
+      <p className="profile-comment-body">{comment.body}</p>
+    </article>
+  )
+}
+
+function ShowMoreButton({ onClick }) {
+  return (
+    <div className="profile-more">
+      <button type="button" className="btn btn-grey" onClick={onClick}>Show more</button>
+    </div>
+  )
+}
+
+function Stat({ value, label }) {
+  return (
+    <div className="profile-stat">
+      <span className="profile-stat-value">{value}</span>
+      <span className="profile-stat-label">{label}</span>
+    </div>
+  )
+}

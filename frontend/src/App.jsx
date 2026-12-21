@@ -10,6 +10,8 @@ import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
 import CreatePostPage from './pages/CreatePostPage.jsx'
 import CreateCommunityPage from './pages/CreateCommunityPage.jsx'
 import ChatPage from './pages/ChatPage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
+import PostDetailPage from './pages/PostDetailPage.jsx'
 import { logout } from './api/auth.js'
 
 
@@ -28,6 +30,18 @@ function SearchRoute() {
 function CommunityRoute({ currentUser, onOpenAuth }) {
   const { name } = useParams()
   return <CommunityPage key={name} communityName={name} currentUser={currentUser} onOpenAuth={onOpenAuth} />
+}
+
+// /u/SteamTrainDude gives username = 'SteamTrainDude'
+function ProfileRoute({ currentUser, onOpenAuth }) {
+  const { username } = useParams()
+  return <ProfilePage key={username} username={username} currentUser={currentUser} onOpenAuth={onOpenAuth} />
+}
+
+// /post/42 gives id = '42'
+function PostDetailRoute({ currentUser, onOpenAuth }) {
+  const { id } = useParams()
+  return <PostDetailPage key={id} postId={id} currentUser={currentUser} onOpenAuth={onOpenAuth} />
 }
 
 // shown when the URL matches none of the routes
@@ -91,7 +105,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<HomePage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="/search" element={<SearchRoute />} />
+        <Route path="/u/:username" element={<ProfileRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="/t/:name" element={<CommunityRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
+        <Route path="/post/:id" element={<PostDetailRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route
           path="/submit"
           element={
