@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import LeftNav from '../components/LeftNav.jsx'
 import { fetchJoinedCommunities, NOT_LOGGED_IN } from '../api/community.js'
-import { createPost, TAG_VALUES } from '../api/post.js'
+import { createPost, uploadPostMedia, TAG_VALUES } from '../api/post.js'
 import './CreatePostPage.css'
 
 const TITLE_MAX_LENGTH = 300
@@ -16,13 +16,17 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
   // names of the chosen tags
   const [chosenTags, setChosenTags] = useState([])
   const [isTagListOpen, setIsTagListOpen] = useState(false)
-  const [image, setImage] = useState('')
-  const [isImageInputOpen, setIsImageInputOpen] = useState(false)
-  const [video, setVideo] = useState('')
-  const [isVideoInputOpen, setIsVideoInputOpen] = useState(false)
+  // the picked files are only uploaded to the bucket when the user presses Post
+  const [imageFile, setImageFile] = useState(null)
+  const [imagePreview, setImagePreview] = useState('')
+  const [videoFile, setVideoFile] = useState(null)
+  const [videoPreview, setVideoPreview] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const communityMenuRef = useRef(null)
+  // the file inputs are hidden, the Add image / Add video buttons click them
+  const imageInputRef = useRef(null)
+  const videoInputRef = useRef(null)
 
   // load the communities the user joined (again whenever a different user logs in)
   useEffect(() => {
@@ -63,6 +67,36 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
     }
   }
 
+  const pickImage = (event) => {
+    const file = event.target.files[0]
+    event.target.value = '' // so picking the same file again still fires onChange
+    if (!file) return
+    if (imagePreview !== '') URL.revokeObjectURL(imagePreview)
+    setImageFile(file)
+    setImagePreview(URL.createObjectURL(file)) // local preview, nothing is uploaded yet
+  }
+
+  const removeImage = () => {
+    URL.revokeObjectURL(imagePreview)
+    setImageFile(null)
+    setImagePreview('')
+  }
+
+  const pickVideo = (event) => {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+    if (videoPreview !== '') URL.revokeObjectURL(videoPreview)
+    setVideoFile(file)
+    setVideoPreview(URL.createObjectURL(file))
+  }
+
+  const removeVideo = () => {
+    URL.revokeObjectURL(videoPreview)
+    setVideoFile(null)
+    setVideoPreview('')
+  }
+
   const handleSubmit = async () => {
     if (!currentUser) {
       onOpenAuth('login')
@@ -77,13 +111,25 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
     setIsSubmitting(true)
     setError('')
     try {
+      // upload the files first, the post stores the urls the backend sends back
+      let imageUrl = null
+      if (imageFile !== null) {
+        const uploaded = await uploadPostMedia(imageFile)
+        imageUrl = uploaded.url
+      }
+      let videoUrl = null
+      if (videoFile !== null) {
+        const uploaded = await uploadPostMedia(videoFile)
+        videoUrl = uploaded.url
+      }
+
       await createPost({
         communityId: community.community_id,
         title: title.trim(),
         body: body.trim(),
         tag,
-        image: image.trim(),
-        video: video.trim(),
+        image: imageUrl,
+        video: videoUrl,
       })
       onPosted(community.name)
     } catch (err) {
@@ -201,14 +247,11 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
 
         <div className="create-post-media">
           <span className="create-post-media-label">Media (optional)</span>
-          {/* disabled until uploads are supported by the backend */}
           <div className="create-post-media-buttons">
             <button
               type="button"
               className="create-post-media-button"
-              disabled
-              title="Uploads are coming soon"
-              onClick={() => setIsImageInputOpen((prev) => !prev)}
+              onClick={() => imageInputRef.current.click()}
             >
               <UploadIcon />
               <span>Add image</span>
@@ -216,36 +259,44 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
             <button
               type="button"
               className="create-post-media-button"
-              disabled
-              title="Uploads are coming soon"
-              onClick={() => setIsVideoInputOpen((prev) => !prev)}
+              onClick={() => videoInputRef.current.click()}
             >
               <LinkIcon />
               <span>Add video</span>
             </button>
           </div>
 
-          {isImageInputOpen && (
-            <input
-              type="url"
-              className="create-post-media-input"
-              placeholder="Image URL"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-            />
-          )}
-          {isImageInputOpen && image.trim() !== '' && (
-            <img className="create-post-media-preview" src={image.trim()} alt="" />
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            hidden
+            onChange={pickImage}
+          />
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/webm"
+            hidden
+            onChange={pickVideo}
+          />
+
+          {imagePreview !== '' && (
+            <div className="create-post-media-picked">
+              <img className="create-post-media-preview" src={imagePreview} alt="" />
+              <button type="button" className="create-post-media-remove" onClick={removeImage}>
+                Remove image
+              </button>
+            </div>
           )}
 
-          {isVideoInputOpen && (
-            <input
-              type="url"
-              className="create-post-media-input"
-              placeholder="Video URL"
-              value={video}
-              onChange={(e) => setVideo(e.target.value)}
-            />
+          {videoPreview !== '' && (
+            <div className="create-post-media-picked">
+              <video className="create-post-media-preview" src={videoPreview} controls />
+              <button type="button" className="create-post-media-remove" onClick={removeVideo}>
+                Remove video
+              </button>
+            </div>
           )}
         </div>
 
