@@ -6,7 +6,7 @@ import { deletePost, votePost } from '../api/post.js'
 import { startChat } from '../api/chat.js'
 import { joinCommunity, NOT_LOGGED_IN } from '../api/community.js'
 import { useJoinedCommunities } from '../joinedCommunities.js'
-import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
+import { formatCount, getUserIcon, showDefaultUserIcon, timeAgo } from '../utils/format.js'
 import './ProfilePage.css'
 
 const TABS = [
@@ -46,6 +46,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   const [commentsPage, setCommentsPage] = useState(1)
   const [hasMoreComments, setHasMoreComments] = useState(false)
   const [listError, setListError] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   // the Message button: true while the chat is being opened, and the error to show under it
   const [isOpeningChat, setIsOpeningChat] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -166,8 +167,9 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
     }
   }
 
-  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  // the author deleted their post from its ... menu (PostCard's dialog already asked to confirm)
   const handleDelete = async (postId) => {
+    setDeleteError('')
     try {
       await deletePost(postId)
       setPosts(posts.filter((post) => post.post_id !== postId))
@@ -178,7 +180,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
         onOpenAuth('login')
         return
       }
-      window.alert(err.message)
+      setDeleteError(err.message)
     }
   }
 
@@ -305,10 +307,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
             className="profile-avatar"
             src={getUserIcon(user.pfp)}
             alt=""
-            onError={(e) => {
-              // the stored picture is missing or broken: use the default icon
-              if (!e.target.src.endsWith('/user-icon.png')) e.target.src = '/user-icon.png'
-            }}
+            onError={showDefaultUserIcon}
           />
           <div>
             <h1 className="profile-name">{user.displayname}</h1>
@@ -338,6 +337,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
         </div>
 
         <div className="profile-feed">
+          {deleteError && <p className="feed-error" role="alert">{deleteError}</p>}
           {feed}
         </div>
       </div>

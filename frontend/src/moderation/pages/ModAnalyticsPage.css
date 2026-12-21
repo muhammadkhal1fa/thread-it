@@ -76,7 +76,7 @@
   height: 20px;
   border-radius: 50%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 800;
 }
@@ -141,16 +141,21 @@
 
 .mod-pill-btn.active-orange {
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .mod-pill-btn.active-blue {
   background: #0079d3;
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .mod-pill-btn.active-dark {
   background: #1a1a1b;
+  color: var(--on-accent);
+}
+
+:root[data-theme="dark"] .mod-pill-btn.active-dark {
+  background: var(--black);
   color: var(--white);
 }
 

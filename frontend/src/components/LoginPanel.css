@@ -7,7 +7,7 @@
   height: calc(100vh - 104px);
   padding: 48px 20px 0;
   border-radius: 16px;
-  background: rgba(0, 0, 0, 0.03);
+  background: var(--surface-subtle);
   overflow: hidden;
   text-align: center;
 }
@@ -31,7 +31,7 @@
 }
 
 .login-option:hover {
-  border-color: rgba(0, 0, 0, 0.3);
+  border-color: var(--muted);
 }
 
 .login-option img {
@@ -57,7 +57,7 @@
 }
 
 .login-terms a {
-  color: #0045ac;
+  color: var(--link);
   text-decoration: none;
 }
 

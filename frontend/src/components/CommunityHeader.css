@@ -64,7 +64,7 @@
   width: 100%;
   height: 100%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 36px;
   font-weight: 800;
   text-transform: uppercase;
@@ -100,6 +100,18 @@
   height: 38px;
   min-width: 84px;
   padding: 0 20px;
+}
+
+.community-join-btn.requested {
+  border-color: var(--border);
+  background: var(--grey);
+  color: var(--text-strong);
+}
+
+.community-join-btn.requested:hover {
+  border-color: var(--red);
+  background: var(--pill-hover);
+  color: var(--red);
 }
 
 @media (max-width: 720px) {

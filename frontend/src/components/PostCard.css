@@ -1,11 +1,6 @@
 .postCard {
-  --card-hover: #f6f8f9;
   --card-radius: 16px;
   --pill-bg: var(--grey);
-  --pill-hover: #d9e0e4;
-  --downvote: #6a5cff;
-  --upvote-hover: #d93900;
-  --downvote-hover: #5244e6;
 
   display: block;
   max-width: 732px;
@@ -62,7 +57,7 @@ span.userPic {
   display: grid;
   place-items: center;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
@@ -144,7 +139,7 @@ span.userPic {
   padding: 8px 0;
   border-radius: 8px;
   background: var(--white);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08); /* same as the navbar menus */
+  box-shadow: var(--shadow); /* same as the navbar menus */
 }
 
 .optionsMenu button {
@@ -271,12 +266,12 @@ span.userPic {
 
 .voting.upvoted {
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .voting.downvoted {
   background: var(--downvote);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .voting.upvoted .upvote svg,
@@ -299,12 +294,12 @@ span.userPic {
   /* voted pill: darker circle, arrows stay white */
   .voting.upvoted button:hover {
     background: var(--upvote-hover);
-    color: var(--white);
+    color: var(--on-accent);
   }
 
   .voting.downvoted button:hover {
     background: var(--downvote-hover);
-    color: var(--white);
+    color: var(--on-accent);
   }
 }
 
@@ -364,7 +359,7 @@ span.userPic {
 .brandTag {
   padding: 2px 8px;
   border-radius: 999px;
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
@@ -417,7 +412,7 @@ span.userPic {
   border: none;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.75);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 600;
 }

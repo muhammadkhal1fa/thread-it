@@ -60,18 +60,20 @@ export function timeAgo(dateText) {
   return Math.floor(days / 365) + 'y ago'
 }
 
+export const DEFAULT_USER_ICON = '/user-icon.svg'
+
 // the search endpoints return the stored pfp value, which is only usable as an image if it is already a full url
 export function getUserIcon(pfp) {
   if (pfp && pfp.startsWith('http')) {
     return pfp
   }
-  return '/user-icon.png'
+  return DEFAULT_USER_ICON
 }
 
 // put on a user picture as onError={showDefaultUserIcon}:
 // when the picture can't load (broken or fake link), the default icon shows instead of a broken image
 export function showDefaultUserIcon(event) {
   // already the default: stop here, so a missing default can't loop forever
-  if (event.target.src.endsWith('/user-icon.png')) return
-  event.target.src = '/user-icon.png'
+  if (event.target.src.endsWith(DEFAULT_USER_ICON)) return
+  event.target.src = DEFAULT_USER_ICON
 }

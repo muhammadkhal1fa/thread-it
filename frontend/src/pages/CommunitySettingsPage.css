@@ -19,3 +19,17 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* moderators: the name and visibility are shown but locked */
+.community-settings-locked {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.create-community-name input:disabled,
+.create-community-visibility:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -10,7 +10,7 @@
 .sidebar-card {
   padding: 16px 16px 24px;
   border-radius: 16px;
-  background: rgba(0, 0, 0, 0.03);
+  background: var(--surface-subtle);
 }
 
 .sidebar-card h3 {
@@ -51,7 +51,7 @@
   height: 40px;
   border-radius: 50%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 18px;
   font-weight: 700;
   text-transform: uppercase;

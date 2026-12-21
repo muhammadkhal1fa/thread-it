@@ -85,6 +85,15 @@ export async function leaveCommunity(communityId) {
   return response.json()
 }
 
+export async function cancelJoinRequest(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/request`, {
+    method: 'DELETE',
+  })
+  if (response.status === 401) throw notLoggedInError()
+  if (!response.ok) throw new Error('Could not cancel join request')
+  return response.json()
+}
+
 export async function createCommunityPost(communityId, title, body, image) {
   const response = await fetch('/api/post', {
     method: 'POST',
@@ -127,4 +136,90 @@ export async function createCommunity({ name, description, category, visibility 
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.error || 'Could not create community')
   return data
+}
+
+// ---------- settings page: image, banner, rules, moderators, join requests ----------
+
+// the error message from a failed response (401 becomes the NOT_LOGGED_IN error)
+async function settingsError(response, fallback) {
+  if (response.status === 401) return notLoggedInError()
+  const data = await response.json().catch(() => null)
+  return new Error(data?.error || fallback)
+}
+
+// kind is 'image' (the round icon) or 'banner' (the cover); returns the updated community
+export async function uploadCommunityImage(communityId, kind, file) {
+  const formData = new FormData()
+  formData.append('image', file)
+  const response = await fetch(`/api/communities/${communityId}/${kind}`, { method: 'PUT', body: formData })
+  if (!response.ok) throw await settingsError(response, 'Could not upload the image')
+  return response.json()
+}
+
+export async function removeCommunityImage(communityId, kind) {
+  const response = await fetch(`/api/communities/${communityId}/${kind}`, { method: 'DELETE' })
+  if (!response.ok) throw await settingsError(response, 'Could not remove the image')
+  return response.json()
+}
+
+// { title, description, position } -> the new rule
+export async function createCommunityRule(communityId, rule) {
+  const response = await fetch(`/api/communities/${communityId}/rules`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(rule),
+  })
+  if (!response.ok) throw await settingsError(response, 'Could not add the rule')
+  return response.json()
+}
+
+// fields: any of { title, description, position }
+export async function updateCommunityRule(communityId, ruleId, fields) {
+  const response = await fetch(`/api/communities/${communityId}/rules/${ruleId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(fields),
+  })
+  if (!response.ok) throw await settingsError(response, 'Could not save the rule')
+  return response.json()
+}
+
+export async function deleteCommunityRule(communityId, ruleId) {
+  const response = await fetch(`/api/communities/${communityId}/rules/${ruleId}`, { method: 'DELETE' })
+  if (!response.ok) throw await settingsError(response, 'Could not delete the rule')
+}
+
+// { owner_id, moderators: [{ user_id, username, displayname }] }
+export async function fetchCommunityModerators(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/moderators`)
+  if (!response.ok) throw await settingsError(response, 'Could not load the moderators')
+  return response.json()
+}
+
+export async function addCommunityModerator(communityId, userId) {
+  const response = await fetch(`/api/communities/${communityId}/moderators/${userId}`, { method: 'POST' })
+  if (!response.ok) throw await settingsError(response, 'Could not add the moderator')
+}
+
+export async function removeCommunityModerator(communityId, userId) {
+  const response = await fetch(`/api/communities/${communityId}/moderators/${userId}`, { method: 'DELETE' })
+  if (!response.ok) throw await settingsError(response, 'Could not remove the moderator')
+}
+
+// [{ user_id, username, displayname, requested_at }]
+export async function fetchJoinRequests(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/requests`)
+  if (!response.ok) throw await settingsError(response, 'Could not load the join requests')
+  const data = await response.json()
+  return data.requests
+}
+
+export async function approveJoinRequest(communityId, userId) {
+  const response = await fetch(`/api/communities/${communityId}/requests/${userId}/approve`, { method: 'POST' })
+  if (!response.ok) throw await settingsError(response, 'Could not approve the request')
+}
+
+export async function rejectJoinRequest(communityId, userId) {
+  const response = await fetch(`/api/communities/${communityId}/requests/${userId}`, { method: 'DELETE' })
+  if (!response.ok) throw await settingsError(response, 'Could not reject the request')
 }

@@ -2,14 +2,34 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import SearchBar from './SearchBar.jsx'
 import { fetchUser } from '../api/user.js'
-import { getUserIcon, showDefaultUserIcon } from '../utils/format.js'
+import { DEFAULT_USER_ICON, getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import './Navbar.css'
 
 export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
   const navigate = useNavigate()
   // menu here is the more options button (the three beeg dots)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const [isDarkMode, setIsDarkMode] = useState(false)
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('theme') === 'dark'
+    } catch {
+      return false
+    }
+  })
+
+  // apply theme to <html> and persist across reloads
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.dataset.theme = 'dark'
+    } else {
+      delete document.documentElement.dataset.theme
+    }
+    try {
+      localStorage.setItem('theme', isDarkMode ? 'dark' : 'light')
+    } catch {
+      // ignore storage errors (e.g. private mode restrictions)
+    }
+  }, [isDarkMode])
   // the logged in user's profile picture, remembered with whose it is
   const [avatar, setAvatar] = useState({ userId: null, url: '' })
   const menuRef = useRef(null)
@@ -47,7 +67,7 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
   }, [isMenuOpen])
 
   // until this user's picture has loaded, show the default icon
-  let avatarUrl = '/user-icon.png'
+  let avatarUrl = DEFAULT_USER_ICON
   if (currentUser && avatar.userId === currentUser.user_id) {
     avatarUrl = avatar.url
   }
@@ -148,6 +168,7 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
                 <button
                   type="button"
                   className="navbar-more-item"
+                  aria-pressed={isDarkMode}
                   onClick={() => setIsDarkMode((prev) => !prev)}
                 >
                   <span className="navbar-more-item-content">

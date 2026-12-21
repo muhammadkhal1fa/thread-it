@@ -11,7 +11,7 @@
   border: none;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.6);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 22px;
   line-height: 30px;
   transform: translateY(-50%);
@@ -38,7 +38,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.6);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 600;
 }

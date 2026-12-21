@@ -1,0 +1,195 @@
+/* the Appearance / Rules / Moderators / Join requests tabs of the community settings page */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-section-title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.settings-subtitle {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.settings-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-small {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+/* ---------- images ---------- */
+.settings-image {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 24px;
+}
+
+.settings-image + .settings-image {
+  padding-top: 20px;
+  border-top: 1px solid var(--grey);
+}
+
+.settings-icon-preview,
+.settings-banner-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--grey);
+}
+
+.settings-icon-preview {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+}
+
+/* same size as the banner on the community page */
+.settings-banner-preview {
+  width: 100%;
+  height: 136px;
+  border-radius: 12px;
+}
+
+.settings-icon-preview img,
+.settings-banner-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings-empty-image {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.settings-file-button {
+  cursor: pointer;
+}
+
+/* ---------- lists (rules, moderators, requests) ---------- */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--grey);
+  border-radius: 10px;
+}
+
+.settings-list-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-list-name {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.settings-list-sub {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* adding or editing a rule / adding a moderator */
+.settings-add,
+.settings-rule-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-rule-edit {
+  width: 100%;
+}
+
+.settings-add {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--grey);
+}
+
+.settings-add input,
+.settings-add textarea,
+.settings-rule-edit input,
+.settings-rule-edit textarea {
+  padding: 8px 12px;
+  border: 1px solid var(--grey);
+  border-radius: 10px;
+  font: inherit;
+}
+
+.settings-add textarea,
+.settings-rule-edit textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.settings-add .settings-row input {
+  flex: 1;
+  min-width: 160px;
+}
+
+/* ---------- tabs ---------- */
+.settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 20px;
+}
+
+.settings-tab {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-tab:hover {
+  background: var(--grey);
+}
+
+.settings-tab.active {
+  background: var(--grey);
+  color: var(--text-strong);
+}

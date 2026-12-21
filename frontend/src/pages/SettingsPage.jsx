@@ -7,7 +7,7 @@ import {
   updateUserProfile,
   uploadUserAvatar,
 } from '../api/user.js'
-import { getUserIcon, showDefaultUserIcon } from '../utils/format.js'
+import { DEFAULT_USER_ICON, getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import './SettingsPage.css'
 
 const TABS = [
@@ -50,7 +50,7 @@ export default function SettingsPage({
   const [email, setEmail] = useState('')
   const [birthday, setBirthday] = useState('')
   const [displayName, setDisplayName] = useState('')
-  const [avatarUrl, setAvatarUrl] = useState('/user-icon.png')
+  const [avatarUrl, setAvatarUrl] = useState(DEFAULT_USER_ICON)
   const [loadedUserId, setLoadedUserId] = useState(null)
   const [loadError, setLoadError] = useState('')
 
@@ -65,7 +65,7 @@ export default function SettingsPage({
   const [draftBirthday, setDraftBirthday] = useState('')
   const [draftDeleteConfirm, setDraftDeleteConfirm] = useState('')
   const [draftDisplayName, setDraftDisplayName] = useState('')
-  const [draftAvatarUrl, setDraftAvatarUrl] = useState('/user-icon.png')
+  const [draftAvatarUrl, setDraftAvatarUrl] = useState(DEFAULT_USER_ICON)
   const [draftAvatarFile, setDraftAvatarFile] = useState(null)
   const [resetAvatar, setResetAvatar] = useState(false)
 
@@ -706,7 +706,7 @@ export default function SettingsPage({
                 <div className="settings-avatar-editor">
                   <img
                     className="settings-avatar-preview"
-                    src={draftAvatarUrl || '/user-icon.png'}
+                    src={draftAvatarUrl || DEFAULT_USER_ICON}
                     alt="New profile picture preview"
                     onError={showDefaultUserIcon}
                   />
@@ -726,7 +726,7 @@ export default function SettingsPage({
                       onClick={() => {
                         setDraftAvatarFile(null)
                         setResetAvatar(true)
-                        setDraftAvatarUrl('/user-icon.png')
+                        setDraftAvatarUrl(DEFAULT_USER_ICON)
                         setModalError('')
                       }}
                     >

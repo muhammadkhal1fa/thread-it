@@ -132,11 +132,13 @@ export default function App() {
     if (navigationType !== 'POP') window.scrollTo(0, 0)
   }, [key, navigationType])
 
-  // end the session on the backend, then forget the user here too
+  // end the session on the backend, forget the user here too, then go to the home page
+  // (it shows the sign in panel when nobody is logged in)
   const handleLogOut = async () => {
     try {
       await logout()
       setCurrentUser(null)
+      navigate('/')
     } catch (err) {
       console.error(err)
     }

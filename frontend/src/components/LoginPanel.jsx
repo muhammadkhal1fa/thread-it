@@ -7,7 +7,7 @@ export default function LoginPanel({ onOpenAuth }) {
       <h2>Join the most real place on the internet</h2>
 
       <button className="login-option" onClick={() => onOpenAuth('login')}>
-        <img src="/email-icon.png" alt="" />
+        <img src="/email-icon.svg" alt="" />
         <span>Continue with Email</span>
       </button>
 

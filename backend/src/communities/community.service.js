@@ -98,6 +98,21 @@ const updateCommunity = async (communityId, updates) => {
   return result.rows[0] || null;
 };
 
+// saves a new image / banner key (or null to remove it); column is 'image' or 'banner_image'
+const setCommunityImage = async (communityId, column, key) => {
+  if (column !== 'image' && column !== 'banner_image') {
+    throw new Error(`Unknown community image column: ${column}`);
+  }
+  const result = await pool.query(
+    `UPDATE communities SET ${column} = $1 WHERE community_id = $2 RETURNING *`,
+    [key, communityId],
+  );
+  await redis.invalidate(`community:${communityId}`);
+  // the popular box on the home page shows the image too
+  await redis.invalidatePattern('popular_communities:*');
+  return result.rows[0] || null;
+};
+
 const joinCommunity = async (userId, communityId) => {
   await pool.query(
     `INSERT INTO community_members (user_id, community_id)
@@ -274,6 +289,15 @@ const requestToJoin = async (userId, communityId) => {
   );
 };
 
+const hasJoinRequest = async (userId, communityId) => {
+  if (!userId) return false;
+  const result = await pool.query(
+    `SELECT 1 FROM community_join_requests WHERE user_id = $1 AND community_id = $2`,
+    [userId, communityId],
+  );
+  return result.rows.length > 0;
+};
+
 const listJoinRequests = async (communityId) => {
   const result = await pool.query(
     `SELECT u.user_id, u.username, u.displayname, r.requested_at
@@ -358,6 +382,7 @@ module.exports = {
   createCommunity,
   listPopularCommunities,
   requestToJoin,
+  hasJoinRequest,
   listJoinRequests,
   approveJoinRequest,
   deleteJoinRequest,
@@ -368,6 +393,7 @@ module.exports = {
   isMember,
   isModerator,
   updateCommunity,
+  setCommunityImage,
   joinCommunity,
   leaveCommunity,
   deleteCommunity,

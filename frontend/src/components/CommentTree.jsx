@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { UpArrow, DownArrow } from './postCardIcons.jsx'
 import { formatCount, getUserIcon, showDefaultUserIcon, timeAgo } from '../utils/format.js'
+import ConfirmDialog from './ConfirmDialog.jsx'
 import './CommentTree.css'
 
 // a text box with a Comment / Reply / Save button, used for new comments, replies and editing
@@ -89,6 +90,9 @@ function Comment({ comment, onReply, onVote, onEdit, onDelete, canModerate, onRe
   const [isReplying, setIsReplying] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  // the "Delete this comment?" dialog, and true while the delete runs
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   const menuRef = useRef(null)
 
   useEffect(() => {
@@ -151,9 +155,14 @@ function Comment({ comment, onReply, onVote, onEdit, onDelete, canModerate, onRe
     canDelete = true
   }
 
-  const deleteThis = () => {
-    if (!window.confirm('Delete this comment?')) return
-    onDelete(comment.comment_id)
+  const confirmDelete = async () => {
+    setIsDeleting(true)
+    try {
+      await onDelete(comment.comment_id)
+    } finally {
+      setIsDeleting(false)
+      setIsConfirmingDelete(false)
+    }
   }
 
   const saveEdit = async (text) => {
@@ -166,6 +175,15 @@ function Comment({ comment, onReply, onVote, onEdit, onDelete, canModerate, onRe
 
   return (
     <div className="comment">
+      {isConfirmingDelete && (
+        <ConfirmDialog
+          title="Delete this comment?"
+          message={comment.can_edit ? undefined : "You're removing someone else's comment as a moderator."}
+          busy={isDeleting}
+          onConfirm={confirmDelete}
+          onCancel={() => setIsConfirmingDelete(false)}
+        />
+      )}
       <div className="comment-header">
         {/* a deleted comment has no author, so there is no profile to open */}
         {comment.author === null && (
@@ -232,7 +250,7 @@ function Comment({ comment, onReply, onVote, onEdit, onDelete, canModerate, onRe
               )}
 
               {canDelete && (
-                <button type="button" className="comment-reply" onClick={deleteThis}>
+                <button type="button" className="comment-reply" onClick={() => setIsConfirmingDelete(true)}>
                   <span>Delete</span>
                 </button>
               )}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './CommunityHeader.css'
 
-export default function CommunityHeader({ community, isJoined, onToggleJoin, onCreatePost, isOwner, onOpenSettings }) {
+export default function CommunityHeader({ community, isJoined, isRequested, onToggleJoin, onCreatePost, canManage, onOpenSettings }) {
   // true when the banner / picture link can't load (broken or fake link): then the plain fallback shows instead
   const [bannerFailed, setBannerFailed] = useState(false)
   const [pfpFailed, setPfpFailed] = useState(false)
@@ -42,8 +42,8 @@ export default function CommunityHeader({ community, isJoined, onToggleJoin, onC
         </div>
 
         <div className="community-actions">
-          {/* only the community's owner sees this */}
-          {isOwner && (
+          {/* the owner and moderators see this */}
+          {canManage && (
             <button type="button" className="btn btn-primary" onClick={onOpenSettings}>
               Settings
             </button>
@@ -60,11 +60,18 @@ export default function CommunityHeader({ community, isJoined, onToggleJoin, onC
 
           <button
             type="button"
-            className={isJoined ? 'btn community-join-btn joined' : 'btn btn-primary community-join-btn'}
+            className={
+              isJoined
+                ? 'btn community-join-btn joined'
+                : isRequested
+                  ? 'btn community-join-btn requested'
+                  : 'btn btn-primary community-join-btn'
+            }
             onClick={onToggleJoin}
-            aria-pressed={isJoined}
+            aria-pressed={isJoined || isRequested}
+            title={isRequested ? 'Click to cancel join request' : undefined}
           >
-            {isJoined ? 'Joined' : 'Join'}
+            {isJoined ? 'Joined' : isRequested ? 'Request sent' : 'Join'}
           </button>
         </div>
       </div>

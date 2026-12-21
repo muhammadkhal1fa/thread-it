@@ -830,3 +830,61 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Dark mode overrides for hardcoded light hex values in ModReportsPanel */
+:root[data-theme="dark"] .mod-reports-header,
+:root[data-theme="dark"] .mod-filter-pill,
+:root[data-theme="dark"] .mod-reports-sort,
+:root[data-theme="dark"] .mod-report-card,
+:root[data-theme="dark"] .mod-report-detail,
+:root[data-theme="dark"] .mod-report-empty,
+:root[data-theme="dark"] .mod-report-excerpt,
+:root[data-theme="dark"] .mod-ai-card,
+:root[data-theme="dark"] .mod-decision-card,
+:root[data-theme="dark"] .mod-decision-option,
+:root[data-theme="dark"] .mod-decision-form textarea {
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .mod-filter-pill,
+:root[data-theme="dark"] .mod-reports-sort,
+:root[data-theme="dark"] .mod-report-excerpt,
+:root[data-theme="dark"] .mod-ai-card,
+:root[data-theme="dark"] .mod-decision-card {
+  background: var(--surface-subtle);
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .mod-report-card,
+:root[data-theme="dark"] .mod-report-detail,
+:root[data-theme="dark"] .mod-decision-option,
+:root[data-theme="dark"] .mod-decision-form textarea {
+  background: var(--white);
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .mod-report-card:hover,
+:root[data-theme="dark"] .mod-filter-pill:hover {
+  background: var(--card-hover);
+}
+
+:root[data-theme="dark"] .mod-report-card.selected {
+  background: rgba(255, 69, 0, 0.12);
+  border-color: rgba(255, 69, 0, 0.45);
+}
+
+:root[data-theme="dark"] .mod-reports-panel h2,
+:root[data-theme="dark"] .mod-reports-panel h3,
+:root[data-theme="dark"] .mod-reports-panel h4,
+:root[data-theme="dark"] .mod-report-card-title,
+:root[data-theme="dark"] .mod-detail-title,
+:root[data-theme="dark"] .mod-ai-title,
+:root[data-theme="dark"] .mod-decision-title {
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .mod-reports-panel p,
+:root[data-theme="dark"] .mod-report-meta,
+:root[data-theme="dark"] .mod-detail-meta {
+  color: var(--text);
+}
