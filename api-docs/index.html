@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thread-it API docs</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+  <style>body { margin: 0; }</style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: "openapi.yaml",
+      dom_id: "#swagger-ui",
+      deepLinking: true,
+      tryItOutEnabled: true,
+      withCredentials: true,
+      persistAuthorization: true,
+      // The spec points at the backend (http://localhost:4000). When these docs are served by
+      // server.js, send "Try it out" requests to this same origin instead: server.js passes them on
+      // to the backend, and the session cookie from /auth/login is kept like in the real site.
+      requestInterceptor: (req) => {
+        if (location.protocol.startsWith("http")) {
+          req.url = req.url.replace(/^https?:\/\/localhost:4000/, location.origin);
+        }
+        return req;
+      },
+    });
+  </script>
+</body>
+</html>
