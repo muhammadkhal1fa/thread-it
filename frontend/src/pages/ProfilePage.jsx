@@ -4,6 +4,7 @@ import PostCard from '../components/PostCard.jsx'
 import { fetchUserByUsername, fetchUserComments, fetchUserPosts } from '../api/user.js'
 import { votePost } from '../api/post.js'
 import { joinCommunity, NOT_LOGGED_IN } from '../api/community.js'
+import { useJoinedCommunities } from '../joinedCommunities.js'
 import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
 import './ProfilePage.css'
 
@@ -44,6 +45,8 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   const [commentsPage, setCommentsPage] = useState(1)
   const [hasMoreComments, setHasMoreComments] = useState(false)
   const [listError, setListError] = useState(false)
+  // shared list of the communities the viewer joined, their posts don't show a Join button
+  const { isJoined, reloadJoined } = useJoinedCommunities()
 
   // runs once when the page opens (App gives every username its own page)
   useEffect(() => {
@@ -124,6 +127,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   const handleJoin = async (communityId) => {
     try {
       await joinCommunity(communityId)
+      await reloadJoined() // updates the left nav and every post card of that community
     } catch (err) {
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
@@ -182,7 +186,13 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
       feed = (
         <>
           {posts.map((post) => (
-            <PostCard key={post.post_id} post={post} onVote={handleVote} onJoin={handleJoin} />
+            <PostCard
+              key={post.post_id}
+              post={post}
+              onVote={handleVote}
+              onJoin={handleJoin}
+              isJoined={isJoined(post.community.community_id)}
+            />
           ))}
           {hasMorePosts && <ShowMoreButton onClick={loadMorePosts} />}
         </>
@@ -204,7 +214,15 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   } else {
     feed = overviewItems.map((item) => {
       if (item.post) {
-        return <PostCard key={item.key} post={item.post} onVote={handleVote} onJoin={handleJoin} />
+        return (
+          <PostCard
+            key={item.key}
+            post={item.post}
+            onVote={handleVote}
+            onJoin={handleJoin}
+            isJoined={isJoined(item.post.community.community_id)}
+          />
+        )
       }
       return renderComment(item.comment)
     })

@@ -13,6 +13,8 @@ import ChatPage from './pages/ChatPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import PostDetailPage from './pages/PostDetailPage.jsx'
 import { logout } from './api/auth.js'
+import { fetchJoinedCommunities } from './api/community.js'
+import { JoinedCommunitiesContext } from './joinedCommunities.js'
 
 
 // the two components below read values from the URL and pass them to their page as props
@@ -79,6 +81,41 @@ export default function App() {
     loadCurrentUser()
   }, [])
 
+  // the communities the logged in user joined, shared with every page (see joinedCommunities.js)
+  const [joinedCommunities, setJoinedCommunities] = useState([])
+
+  // load them again whenever a different user logs in
+  useEffect(() => {
+    if (!currentUser) return
+    const loadJoined = async () => {
+      try {
+        setJoinedCommunities(await fetchJoinedCommunities())
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    loadJoined()
+  }, [currentUser])
+
+  // pages call this after joining / leaving, so the left nav, post cards and community page all update
+  const reloadJoined = async () => {
+    try {
+      setJoinedCommunities(await fetchJoinedCommunities())
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  // logged out: not a member of anything
+  let visibleJoined = []
+  if (currentUser) {
+    visibleJoined = joinedCommunities
+  }
+
+  const isJoined = (communityId) => {
+    return visibleJoined.some((community) => community.community_id === communityId)
+  }
+
   // start new pages at the top, but let back / forward keep their scroll position
   useEffect(() => {
     if (navigationType !== 'POP') window.scrollTo(0, 0)
@@ -95,7 +132,7 @@ export default function App() {
   }
 
   return (
-    <>
+    <JoinedCommunitiesContext.Provider value={{ joinedCommunities: visibleJoined, isJoined, reloadJoined }}>
       <Navbar
         currentUser={currentUser}
         onOpenAuth={setAuthMode}
@@ -139,6 +176,6 @@ export default function App() {
           }}
         />
       )}
-    </>
+    </JoinedCommunitiesContext.Provider>
   )
 }

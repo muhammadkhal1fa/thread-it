@@ -15,10 +15,11 @@ import {
   leaveCommunity,
   NOT_LOGGED_IN,
 } from '../api/community.js'
+import { useJoinedCommunities } from '../joinedCommunities.js'
 import './CommunityPage.css'
 
 export default function CommunityPage({ communityName, currentUser, onOpenAuth }) {
-  const [isJoined, setIsJoined] = useState(false)
+  const { isJoined, reloadJoined } = useJoinedCommunities() // shared list of joined communities
   const [sortBy, setSortBy] = useState('Hot')
   const [communityId, setCommunityId] = useState(null)
   const [community, setCommunity] = useState(null)
@@ -145,14 +146,19 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
   const handleToggleJoin = async () => {
     if (!communityId) return
     try {
-      if (isJoined) {
+      if (isJoined(communityId)) {
         await leaveCommunity(communityId)
-        setIsJoined(false)
+        setPostError('')
       } else {
-        await joinCommunity(communityId)
-        setIsJoined(true)
+        const result = await joinCommunity(communityId)
+        // a private community only gets a request, the owner has to accept it first
+        if (result.requested) {
+          setPostError('Join request sent')
+        } else {
+          setPostError('')
+        }
       }
-      setPostError('')
+      await reloadJoined() // updates the left nav and the Join / Joined button
     } catch (error) {
       if (error.code === NOT_LOGGED_IN) {
         onOpenAuth('login')
@@ -201,7 +207,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
         <div className="community-page-inner">
           <CommunityHeader
             community={community}
-            isJoined={isJoined}
+            isJoined={isJoined(communityId)}
             onToggleJoin={handleToggleJoin}
             onCreatePost={() => setIsCreateOpen((prev) => !prev)}
           />
