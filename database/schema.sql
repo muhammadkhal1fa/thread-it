@@ -100,6 +100,15 @@ CREATE TABLE posts (
     thread_count INT NOT NULL DEFAULT 0
 );
 
+CREATE TABLE post_media (
+    media_id SERIAL PRIMARY KEY,
+    post_id INT NOT NULL REFERENCES posts(post_id) ON DELETE CASCADE,
+    kind VARCHAR(5) NOT NULL CHECK (kind IN ('image', 'video')),
+    url TEXT NOT NULL,
+    position INT NOT NULL,
+    UNIQUE (post_id, position)
+);
+
 CREATE TABLE comments (
     post_id INT NOT NULL
         REFERENCES posts(post_id) ON DELETE CASCADE,
