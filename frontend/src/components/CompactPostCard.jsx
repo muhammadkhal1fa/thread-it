@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { countLabel, timeAgo } from '../utils/format.js'
+import { countLabel, scoreToShow, timeAgo } from '../utils/format.js'
 import {
   PostSummaryDrawer,
   SummarizeButton,
@@ -57,7 +57,7 @@ export default function CompactPostCard({ post, highlight }) {
           </Link>
 
           <div className="compact-post-stats">
-            <span>{countLabel(post.score, 'vote', 'votes')} · {countLabel(post.comment_count, 'comment', 'comments')}</span>
+            <span>{countLabel(scoreToShow(post.score), 'vote', 'votes')} · {countLabel(post.comment_count, 'comment', 'comments')}</span>
             <SummarizeButton
               compact
               open={summary.open}

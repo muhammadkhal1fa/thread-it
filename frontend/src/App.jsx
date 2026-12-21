@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
 import CommunityPage from './pages/CommunityPage.jsx'
+import CommunitySettingsPage from './pages/CommunitySettingsPage.jsx'
 import AuthPopUp from './components/AuthPopUp.jsx'
 import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
 import CreatePostPage from './pages/CreatePostPage.jsx'
@@ -33,6 +34,12 @@ function SearchRoute() {
 function CommunityRoute({ currentUser, onOpenAuth }) {
   const { name } = useParams()
   return <CommunityPage key={name} communityName={name} currentUser={currentUser} onOpenAuth={onOpenAuth} />
+}
+
+// /t/webdev/settings: the owner's settings page (no key, so a rename keeps the "Saved" message)
+function CommunitySettingsRoute({ currentUser, onOpenAuth }) {
+  const { name } = useParams()
+  return <CommunitySettingsPage communityName={name} currentUser={currentUser} onOpenAuth={onOpenAuth} />
 }
 
 // /u/SteamTrainDude gives username = 'SteamTrainDude'
@@ -148,6 +155,7 @@ export default function App() {
         <Route path="/search" element={<SearchRoute />} />
         <Route path="/u/:username" element={<ProfileRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="/t/:name" element={<CommunityRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
+        <Route path="/t/:name/settings" element={<CommunitySettingsRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="/post/:id" element={<PostDetailRoute currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route
           path="/submit"

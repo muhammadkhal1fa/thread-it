@@ -1,0 +1,261 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import LeftNav from '../components/LeftNav.jsx'
+import { fetchCommunity, findCommunityByName, NOT_LOGGED_IN, updateCommunity } from '../api/community.js'
+import './CreateCommunityPage.css' // same form look as "Create a community"
+import './CommunitySettingsPage.css'
+
+// the database allows up to 100 characters for a name and 50 for a category
+const NAME_MAX_LENGTH = 100
+const CATEGORY_MAX_LENGTH = 50
+
+const VISIBILITY_OPTIONS = [
+  {
+    value: 'public',
+    label: 'Public',
+    description: 'Anyone can view, post and join',
+  },
+  {
+    value: 'private',
+    label: 'Private',
+    description: 'Only approved members can see posts. Others ask to join',
+  },
+]
+
+// the form values for a community from the backend (null fields become empty text boxes)
+function toForm(community) {
+  return {
+    name: community.name,
+    description: community.description || '',
+    category: community.category || '',
+    visibility: community.visibility || 'public',
+  }
+}
+
+// only the fields the owner actually changed, in the shape the backend wants (empty text becomes null)
+function changedFields(saved, form) {
+  const changes = {}
+  if (form.name.trim() !== saved.name) changes.name = form.name.trim()
+  if (form.description.trim() !== saved.description) changes.description = form.description.trim() || null
+  if (form.category.trim() !== saved.category) changes.category = form.category.trim() || null
+  if (form.visibility !== saved.visibility) changes.visibility = form.visibility
+  return changes
+}
+
+export default function CommunitySettingsPage({ communityName, currentUser, onOpenAuth }) {
+  const navigate = useNavigate()
+  // 'loading', 'ready', 'not-found' or 'error'
+  const [status, setStatus] = useState('loading')
+  const [community, setCommunity] = useState(null)
+  // saved = what the backend has now, form = what is in the inputs
+  const [saved, setSaved] = useState(null)
+  const [form, setForm] = useState(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  // find the community by its name in the URL, then load all of its fields
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      try {
+        const found = await findCommunityByName(communityName)
+        if (cancelled) return
+        if (!found) {
+          setStatus('not-found')
+          return
+        }
+        const full = await fetchCommunity(found.community_id)
+        if (cancelled) return
+        setCommunity(full)
+        setSaved(toForm(full))
+        setForm(toForm(full))
+        setStatus('ready')
+      } catch (err) {
+        if (cancelled) return
+        console.error(err)
+        setStatus('error')
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [communityName])
+
+  const updateField = (field, value) => {
+    setForm((current) => ({ ...current, [field]: value }))
+    setError('')
+    setMessage('')
+  }
+
+  // puts the saved values back in the form
+  const handleReset = () => {
+    setForm(saved)
+    setError('')
+    setMessage('')
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault() // a <form> reloads the page by default, this stops it
+
+    const changes = changedFields(saved, form)
+    if (Object.keys(changes).length === 0) {
+      setMessage('Nothing to save')
+      return
+    }
+
+    setIsSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      const updated = await updateCommunity(community.community_id, changes)
+      setCommunity(updated)
+      setSaved(toForm(updated))
+      setForm(toForm(updated))
+      setMessage('Saved')
+      // the page is found by name, so after a rename the URL has to follow
+      if (changes.name !== undefined) {
+        navigate('/t/' + encodeURIComponent(updated.name) + '/settings', { replace: true })
+      }
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setError(err.message) // keeps what the owner typed
+      }
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // everything except the form: loading, missing, logged out, not the owner
+  let notice = null
+  if (status === 'loading') {
+    notice = <p className="create-community-intro">Loading…</p>
+  } else if (status === 'not-found') {
+    notice = <p className="create-community-intro">Community not found.</p>
+  } else if (status === 'error') {
+    notice = <p className="create-community-error">Could not load this community. Try again later.</p>
+  } else if (!currentUser) {
+    notice = (
+      <p className="create-community-notice">
+        You need to{' '}
+        <button type="button" className="create-community-link" onClick={() => onOpenAuth('login')}>
+          log in
+        </button>{' '}
+        to edit this community.
+      </p>
+    )
+  } else if (currentUser.user_id !== community.creator_id) {
+    notice = <p className="create-community-notice">Only the owner of this community can change its settings.</p>
+  }
+
+  const backName = community ? community.name : communityName
+  const hasChanges = form !== null && Object.keys(changedFields(saved, form)).length > 0
+  const canSave = form !== null && form.name.trim() !== '' && hasChanges && !isSaving
+
+  return (
+    <div className="create-community-layout">
+      <div className="create-community-left">
+        {currentUser && <LeftNav />}
+      </div>
+
+      <main className="create-community">
+        <Link className="community-settings-back" to={'/t/' + encodeURIComponent(backName)}>
+          ← Back to t/{backName}
+        </Link>
+        <h1 className="create-community-heading">Community settings</h1>
+
+        {notice}
+
+        {notice === null && (
+          <form onSubmit={handleSubmit}>
+            <label className="create-community-field">
+              <span className="create-community-label">
+                Name<span className="create-community-required">*</span>
+              </span>
+              <span className="create-community-name">
+                <span className="create-community-prefix">t/</span>
+                <input
+                  type="text"
+                  value={form.name}
+                  maxLength={NAME_MAX_LENGTH}
+                  onChange={(e) => updateField('name', e.target.value)}
+                />
+              </span>
+            </label>
+            <div className="create-community-count">
+              {form.name.length}/{NAME_MAX_LENGTH}
+            </div>
+
+            <label className="create-community-field">
+              <span className="create-community-label">Description</span>
+              <textarea
+                className="create-community-description"
+                placeholder="What is this community about? (optional)"
+                value={form.description}
+                onChange={(e) => updateField('description', e.target.value)}
+              />
+            </label>
+
+            <label className="create-community-field">
+              <span className="create-community-label">Category</span>
+              <input
+                type="text"
+                placeholder="e.g. Gaming, Technology (optional)"
+                value={form.category}
+                maxLength={CATEGORY_MAX_LENGTH}
+                onChange={(e) => updateField('category', e.target.value)}
+              />
+            </label>
+
+            {/* radio buttons with the same name: only one can be picked at a time */}
+            <fieldset className="create-community-visibility">
+              <legend className="create-community-legend">Who can see it?</legend>
+              {VISIBILITY_OPTIONS.map((option) => {
+                const isChosen = form.visibility === option.value
+                return (
+                  <label
+                    key={option.value}
+                    className={isChosen ? 'create-community-option chosen' : 'create-community-option'}
+                  >
+                    <input
+                      type="radio"
+                      name="visibility"
+                      value={option.value}
+                      checked={isChosen}
+                      onChange={(e) => updateField('visibility', e.target.value)}
+                    />
+                    <span>
+                      <span className="create-community-option-label">{option.label}</span>
+                      <span className="create-community-option-description">{option.description}</span>
+                    </span>
+                  </label>
+                )
+              })}
+            </fieldset>
+
+            {/* message from the backend when saving fails, e.g. the name is taken */}
+            {error && <p className="create-community-error">{error}</p>}
+            {message && <p className="community-settings-message">{message}</p>}
+
+            <div className="create-community-actions">
+              <button
+                type="button"
+                className="btn btn-grey"
+                onClick={handleReset}
+                disabled={!hasChanges || isSaving}
+              >
+                Reset
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={!canSave}>
+                {isSaving ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </form>
+        )}
+      </main>
+    </div>
+  )
+}

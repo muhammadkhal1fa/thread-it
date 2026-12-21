@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import SearchBar from './SearchBar.jsx'
 import { fetchUser } from '../api/user.js'
-import { getUserIcon } from '../utils/format.js'
+import { getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import './Navbar.css'
 
 export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
@@ -108,7 +108,7 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
               className={isMenuOpen ? 'navbar-avatar open' : 'navbar-avatar'}
               onClick={() => setIsMenuOpen((prev) => !prev)}
             >
-              <img src={avatarUrl} alt={currentUser.username} />
+              <img src={avatarUrl} alt={currentUser.username} onError={showDefaultUserIcon} />
             </button>
 
             {/* drop down menu is shown only when menu is open*/}
@@ -123,7 +123,7 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
                   }}
                 >
                   <span className="navbar-more-item-content">
-                    <img className="navbar-more-avatar" src={avatarUrl} alt="" />
+                    <img className="navbar-more-avatar" src={avatarUrl} alt="" onError={showDefaultUserIcon} />
                     <span>
                       <span className="navbar-more-item-title">View Profile</span>
                       <span className="navbar-more-item-sub">u/{currentUser.username}</span>

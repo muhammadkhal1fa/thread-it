@@ -2,6 +2,7 @@ const pool = require("../config/db"); //load db connection
 const redis = require("../config/cache");
 const communityService = require("../communities/community.service");
 const reccService = require("../ReccSys/reccsys.service");
+const { toPfpUrl } = require("../user/user.storage");
 
 const createPost = async ({
   communityId,
@@ -117,25 +118,49 @@ const SORT_OPTIONS = {
       * (EXTRACT(EPOCH FROM p.date_of_publish) - 1134028003) / 45000 DESC`,
 };
 
-const getPostsByCommunity = async (communityId, sort, limit, offset) => {
+// the viewer's vote on each of these posts: Map post_id -> 1 or -1 (empty when logged out)
+const getUserVotes = async (postIds, userId) => {
+  const votes = new Map();
+  if (!userId || postIds.length === 0) return votes;
+
+  const result = await pool.query(
+    `SELECT post_id, vote_type FROM post_votes
+     WHERE user_id = $1 AND post_id = ANY($2::int[])`,
+    [userId, postIds],
+  );
+  for (const row of result.rows) {
+    votes.set(row.post_id, row.vote_type);
+  }
+  return votes;
+};
+
+// a community's posts, in the same shape as the home feed (formatPost) so the page can show full post cards
+// the rows are cached for everyone, so the viewer's own votes are looked up after reading the cache
+const getPostsByCommunity = async (communityId, sort, limit, offset, userId) => {
   const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.new;
 
-  return redis.cached(
+  const rows = await redis.cached(
     `community_posts:${communityId}:${sort}:${limit}:${offset}`,
     60,
     async () => {
       const result = await pool.query(
-        `SELECT p.*, u.username AS author_username, (p.upvotes - p.downvotes) AS score
+        `SELECT p.*, u.username, u.displayname, u.pfp,
+                c.name AS community_name, c.visibility, c.image AS community_image
       FROM posts p
       JOIN users u ON u.user_id = p.author_id
+      JOIN communities c ON c.community_id = p.community_id
       WHERE p.community_id = $1 AND p.is_removed = FALSE
       ORDER BY ${orderBy}, p.post_id DESC
       LIMIT $2 OFFSET $3`,
         [communityId, limit, offset],
       );
-      return attachMedia(result.rows);
+      return result.rows;
     },
   );
+
+  const votes = await getUserVotes(rows.map((row) => row.post_id), userId);
+  const posts = rows.map((row) => formatPost({ ...row, vote_type: votes.get(row.post_id) }, userId));
+  return attachMedia(posts);
 };
 //edit only the fields that were sent
 const updatePost = async (postId, updates) => {
@@ -222,7 +247,7 @@ const getPostDetail = async (postId, userId) => {
             p.date_of_publish, p.updated_at, p.comment_count,
             p.author_id, p.community_id, p.upvotes, p.downvotes,
             u.username, u.displayname, u.pfp,
-            c.name AS community_name, c.visibility,
+            c.name AS community_name, c.visibility, c.image AS community_image,
             v.vote_type
      FROM posts p
      JOIN users u ON u.user_id = p.author_id
@@ -250,11 +275,12 @@ const getPostDetail = async (postId, userId) => {
       user_id: row.author_id,
       username: row.username,
       displayname: row.displayname,
-      pfp: row.pfp,
+      pfp: toPfpUrl(row.pfp), // the stored key of an uploaded avatar becomes its URL
     },
     community: {
       community_id: row.community_id,
       name: row.community_name,
+      image: row.community_image,
       visibility: row.visibility,
     },
     upvotes: row.upvotes,
@@ -270,7 +296,7 @@ const getPostDetail = async (postId, userId) => {
 const FEED_SELECT = `
   SELECT p.*,
          u.username, u.displayname, u.pfp,
-         c.name AS community_name, c.visibility,
+         c.name AS community_name, c.visibility, c.image AS community_image,
          v.vote_type
   FROM posts p
   JOIN users u ON u.user_id = p.author_id
@@ -292,11 +318,12 @@ const formatPost = (row, userId) => ({
     user_id: row.author_id,
     username: row.username,
     displayname: row.displayname,
-    pfp: row.pfp,
+    pfp: toPfpUrl(row.pfp), // the stored key of an uploaded avatar becomes its URL
   },
   community: {
     community_id: row.community_id,
     name: row.community_name,
+    image: row.community_image,
     visibility: row.visibility,
   },
   upvotes: row.upvotes,

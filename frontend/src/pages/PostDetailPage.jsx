@@ -18,7 +18,7 @@ import {
 import { UpArrow, DownArrow, CommentIcon, ShareIcon, DotsIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
 import { createComment, deleteComment, deletePost, editComment, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
-import { formatCount, timeAgo } from '../utils/format.js'
+import { formatCount, scoreToShow, timeAgo } from '../utils/format.js'
 import '../components/PostCard.css' // the vote / comment / share pills and the media look the same as in the feed
 import './PostDetailPage.css'
 
@@ -649,7 +649,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                 <button type="button" className="upvote" title="Upvote" onClick={() => handleVote(1)}>
                   <UpArrow />
                 </button>
-                <span className="score">{formatCount(post.score)}</span>
+                <span className="score">{formatCount(scoreToShow(post.score))}</span>
                 <button type="button" className="downvote" title="Downvote" onClick={() => handleVote(-1)}>
                   <DownArrow />
                 </button>

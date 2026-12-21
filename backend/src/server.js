@@ -37,6 +37,11 @@ const app = express();
 app.use(express.json());
 
 const server = http.createServer(app); //wraps express app into http server
+// keep idle connections open for 65s (node's default is 5s). the vite dev proxy reuses idle connections,
+// and with 5s it could reuse one the server had just closed: the request failed with ECONNRESET
+// (e.g. the first "Post" after typing for a while failed, the second worked)
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000; // has to be bigger than keepAliveTimeout
 const io = new Server(server); //socket.io server that wraps the http server
 app.set("io", io); // make the socket.io instance available to other modules
 

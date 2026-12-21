@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router'
 import LoginPanel from '../components/LoginPanel.jsx'
 import LeftNav from '../components/LeftNav.jsx'
 import SortTabs from '../components/SortTabs.jsx'
-import CompactPostCard from '../components/CompactPostCard.jsx'
+import PostCard from '../components/PostCard.jsx'
+import ReportCommentModal from '../moderation/components/ReportCommentModal.jsx'
 import CommunityHeader from '../components/CommunityHeader.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import {
@@ -15,6 +16,7 @@ import {
   leaveCommunity,
   NOT_LOGGED_IN,
 } from '../api/community.js'
+import { deletePost, votePost } from '../api/post.js'
 import { useJoinedCommunities } from '../joinedCommunities.js'
 import './CommunityPage.css'
 
@@ -28,6 +30,8 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
   const [rulesError, setRulesError] = useState('')
   const [apiPosts, setApiPosts] = useState([])
   const [postError, setPostError] = useState('')
+  // the post whose Report pop up is open, null when none
+  const [reportingPost, setReportingPost] = useState(null)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -45,6 +49,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
       setCommunityId(searchResult.community_id)
       setCommunity({
         name: backendCommunity.name,
+        creator_id: backendCommunity.creator_id, // the owner, only they see the Settings button
         banner: backendCommunity.banner_image,
         pfp: backendCommunity.image,
         created_at: backendCommunity.created_at,
@@ -82,12 +87,8 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
     let cancelled = false
     fetchCommunityPosts(communityId, sortBy.toLowerCase()).then((data) => {
         if (cancelled) return
-        setApiPosts(data.posts.map((post) => ({
-          ...post,
-          author: post.author_username || post.author?.username || 'unknown',
-          community: post.community_name || post.community?.name || communityName,
-          score: post.score ?? (post.upvotes - post.downvotes),
-        })))
+        // the backend sends them in the same shape as the home feed, ready for PostCard
+        setApiPosts(data.posts)
       })
       .catch((error) => {
         if (!cancelled) setPostError(error.message)
@@ -101,6 +102,48 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
   // the normal create post page, with this community already picked
   const openCreatePost = () => {
     navigate('/submit', { state: { communityId: communityId } })
+  }
+
+  // value is 1, -1 or 0 (remove the vote), the card shows the numbers the backend sends back
+  const handleVote = async (postId, value) => {
+    try {
+      const result = await votePost(postId, value)
+      setApiPosts((current) =>
+        current.map((post) => {
+          if (post.post_id !== postId) return post
+          return { ...post, user_vote: result.user_vote, score: result.score }
+        }),
+      )
+    } catch (error) {
+      if (error.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
+      console.error(error)
+    }
+  }
+
+  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  const handleDelete = async (postId) => {
+    try {
+      await deletePost(postId)
+      setApiPosts((current) => current.filter((post) => post.post_id !== postId))
+    } catch (error) {
+      if (error.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+        return
+      }
+      window.alert(error.message)
+    }
+  }
+
+  // Report on someone else's post opens the report pop up (logged out: the log in pop up)
+  const handleReport = (post) => {
+    if (!currentUser) {
+      onOpenAuth('login')
+      return
+    }
+    setReportingPost(post)
   }
 
   const handleToggleJoin = async () => {
@@ -170,6 +213,8 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
             isJoined={isJoined(communityId)}
             onToggleJoin={handleToggleJoin}
             onCreatePost={openCreatePost}
+            isOwner={Boolean(currentUser) && currentUser.user_id === community.creator_id}
+            onOpenSettings={() => navigate('/t/' + encodeURIComponent(community.name) + '/settings')}
           />
 
           <div className="community-page-body">
@@ -182,7 +227,15 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
               {apiPosts.length > 0 ? (
                 <div className="community-feed-list">
                   {apiPosts.map((post) => (
-                    <CompactPostCard key={post.post_id} post={post} />
+                    <PostCard
+                      key={post.post_id}
+                      post={post}
+                      showAuthor
+                      currentUserId={currentUser ? currentUser.user_id : null}
+                      onVote={handleVote}
+                      onDelete={handleDelete}
+                      onReport={handleReport}
+                    />
                   ))}
                 </div>
               ) : (
@@ -196,6 +249,16 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
           </div>
         </div>
       </main>
+
+      {reportingPost && (
+        <ReportCommentModal
+          targetType="post"
+          postId={reportingPost.post_id}
+          post={reportingPost}
+          onClose={() => setReportingPost(null)}
+          onAuthRequired={onOpenAuth}
+        />
+      )}
     </div>
   )
 }
