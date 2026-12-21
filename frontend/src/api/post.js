@@ -116,3 +116,36 @@ export async function createPost({ communityId, title, body, tag, image, video }
 
   return data
 }
+
+// sends an image or video file to the bucket, returns { url, type } (type is 'image' or 'video')
+export async function uploadPostMedia(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  // no Content-Type header here, the browser sets it for FormData
+  const response = await fetch('/api/post/media', {
+    method: 'POST',
+    body: formData,
+  })
+
+  if (response.status === 401) {
+    const error = new Error('You need to log in first')
+    error.code = NOT_LOGGED_IN
+    throw error
+  }
+
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok) {
+    let message = 'Could not upload the file, try again'
+    if (data && data.error) message = data.error
+    throw new Error(message)
+  }
+
+  return data
+}

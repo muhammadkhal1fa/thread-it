@@ -202,17 +202,27 @@
   cursor: not-allowed;
 }
 
-.create-post-media-input {
-  width: 100%;
-  max-width: 520px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  outline: none;
+/* a picked image / video with its remove button under it */
+.create-post-media-picked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
-.create-post-media-input:focus {
-  border-color: var(--black);
+.create-post-media-remove {
+  padding: 6px 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.create-post-media-remove:hover {
+  background: var(--grey);
+  color: var(--text-strong);
 }
 
 .create-post-media-preview {
