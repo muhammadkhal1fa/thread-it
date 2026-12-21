@@ -317,8 +317,13 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
     loadNewer()
 
     // io() connects to this same site, so the login cookie goes along
-    // (vite sends /socket.io on to the backend, see vite.config.js)
-    const socket = io()
+    // (vite sends /socket.io on to the backend, see vite.config.js; on the live site vercel.json does)
+    // Vercel can't pass websockets on to the backend, so the live site uses polling (repeated requests) instead
+    let socketOptions = {}
+    if (import.meta.env.PROD) {
+      socketOptions = { transports: ['polling'] }
+    }
+    const socket = io(socketOptions)
 
     // runs on the first connect and after every reconnect: join this chat's room
     // and fetch anything sent while we were not connected

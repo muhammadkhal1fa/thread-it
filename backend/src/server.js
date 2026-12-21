@@ -35,6 +35,9 @@ if (!process.env.SESSION_SECRET) {
 }
 
 const app = express();
+// when deployed, requests reach us through proxies (Vercel, then Railway's edge) that tell us the visit used https.
+// trusting them lets express-session send the secure (https only) login cookie below
+app.set("trust proxy", true);
 app.use(express.json());
 
 const server = http.createServer(app); //wraps express app into http server
@@ -51,6 +54,11 @@ const sessionnn = session({
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
+  cookie: {
+    // on the live site (NODE_ENV=production, set in the Dockerfile) the cookie is only sent over https.
+    // locally it stays off, because the dev servers use plain http
+    secure: process.env.NODE_ENV === "production",
+  },
 });
 
 io.engine.use(sessionnn);
