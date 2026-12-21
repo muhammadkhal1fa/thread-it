@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './CommunityHeader.css'
 
-export default function CommunityHeader({ community, isJoined, onToggleJoin, onCreatePost }) {
+export default function CommunityHeader({ community, isJoined, onToggleJoin, onCreatePost, isOwner, onOpenSettings }) {
   // true when the banner / picture link can't load (broken or fake link): then the plain fallback shows instead
   const [bannerFailed, setBannerFailed] = useState(false)
   const [pfpFailed, setPfpFailed] = useState(false)
@@ -42,6 +42,13 @@ export default function CommunityHeader({ community, isJoined, onToggleJoin, onC
         </div>
 
         <div className="community-actions">
+          {/* only the community's owner sees this */}
+          {isOwner && (
+            <button type="button" className="btn btn-primary" onClick={onOpenSettings}>
+              Settings
+            </button>
+          )}
+
           <button
             type="button"
             className="btn community-create-btn"
