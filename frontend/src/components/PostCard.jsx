@@ -9,6 +9,8 @@ import {
   DotsIcon,
 } from "./postCardIcons.jsx";
 
+import MediaGallery from "./MediaGallery.jsx";
+
 import "./PostCard.css";
 
 export default function PostCard({ post, onVote, onJoin }) {
@@ -24,6 +26,12 @@ export default function PostCard({ post, onVote, onJoin }) {
 
   const isSpoiler = (post.tags & 1) !== 0; // bit 1 = spoiler
   const hideSpoiler = isSpoiler && !revealed;
+
+  // the post's images and videos (the backend sends [] when there are none)
+  let media = []
+  if (post.media) {
+    media = post.media
+  }
 
   // clicking the active arrow again removes the vote
   const vote = (value) =>
@@ -96,30 +104,15 @@ export default function PostCard({ post, onVote, onJoin }) {
 
       <div className="content">
         {/* text preview only for posts without media */}
-        {post.body && !post.image && !post.video && (
+        {post.body && media.length === 0 && (
           <p className={hideSpoiler ? "body blurred" : "body"} dir="auto">
             {post.body}
           </p>
         )}
 
-        {post.image && (
-          <div className={hideSpoiler ? "image blurred" : "image"}>
-            <div
-              className="backdrop"
-              style={{ backgroundImage: `url(${post.image})` }}
-              aria-hidden="true"
-            />
-            <img src={post.image} alt={post.title} loading="lazy" />
-          </div>
-        )}
+        <MediaGallery media={media} blurred={hideSpoiler} alt={post.title} />
 
-        {post.video && !post.image && (
-          <div className={hideSpoiler ? "image blurred" : "image"}>
-            <video src={post.video} controls preload="metadata" />
-          </div>
-        )}
-
-        {hideSpoiler && (post.body || post.image || post.video) && (
+        {hideSpoiler && (post.body || media.length > 0) && (
           <button
             type="button"
             className="revealBtn"

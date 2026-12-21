@@ -202,33 +202,47 @@
   cursor: not-allowed;
 }
 
-/* a picked image / video with its remove button under it */
-.create-post-media-picked {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* the picked images / videos as small squares, each with an x to remove it */
+.create-post-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
+  width: 100%;
+}
+
+.create-post-media-item {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--grey);
+}
+
+.create-post-media-item img,
+.create-post-media-item video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .create-post-media-remove {
-  padding: 6px 12px;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--white);
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .create-post-media-remove:hover {
-  background: var(--grey);
-  color: var(--text-strong);
-}
-
-.create-post-media-preview {
-  max-width: 100%;
-  max-height: 240px;
-  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.8);
 }
 
 /* body (markdown) */

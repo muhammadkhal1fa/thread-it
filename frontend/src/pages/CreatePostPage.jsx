@@ -5,6 +5,8 @@ import { createPost, uploadPostMedia, TAG_VALUES } from '../api/post.js'
 import './CreatePostPage.css'
 
 const TITLE_MAX_LENGTH = 300
+// the backend allows up to 10 images and videos on one post (MAX_POST_MEDIA)
+const MAX_MEDIA = 10
 
 export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
   // the communities the user is a member of
@@ -16,11 +18,11 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
   // names of the chosen tags
   const [chosenTags, setChosenTags] = useState([])
   const [isTagListOpen, setIsTagListOpen] = useState(false)
-  // the picked files are only uploaded to the bucket when the user presses Post
-  const [imageFile, setImageFile] = useState(null)
-  const [imagePreview, setImagePreview] = useState('')
-  const [videoFile, setVideoFile] = useState(null)
-  const [videoPreview, setVideoPreview] = useState('')
+  // the picked images / videos: [{ file, kind, preview }], in the order they will show
+  // they are only uploaded to the bucket when the user presses Post
+  const [attachments, setAttachments] = useState([])
+  // shown when the user tries to go over MAX_MEDIA
+  const [mediaError, setMediaError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const communityMenuRef = useRef(null)
@@ -67,34 +69,34 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
     }
   }
 
-  const pickImage = (event) => {
-    const file = event.target.files[0]
-    event.target.value = '' // so picking the same file again still fires onChange
-    if (!file) return
-    if (imagePreview !== '') URL.revokeObjectURL(imagePreview)
-    setImageFile(file)
-    setImagePreview(URL.createObjectURL(file)) // local preview, nothing is uploaded yet
+  // kind is 'image' or 'video', depending on which button opened the file picker
+  const pickFiles = (event, kind) => {
+    const files = Array.from(event.target.files)
+    event.target.value = '' // so picking the same files again still fires onChange
+    if (files.length === 0) return
+
+    // too many: add none of them and say how many are still allowed
+    if (attachments.length + files.length > MAX_MEDIA) {
+      const left = MAX_MEDIA - attachments.length
+      setMediaError(
+        'A post can have up to ' + MAX_MEDIA + ' images and videos. You can add ' + left + ' more.',
+      )
+      return
+    }
+
+    const added = files.map((file) => ({
+      file: file,
+      kind: kind,
+      preview: URL.createObjectURL(file), // local preview, nothing is uploaded yet
+    }))
+    setAttachments([...attachments, ...added])
+    setMediaError('')
   }
 
-  const removeImage = () => {
-    URL.revokeObjectURL(imagePreview)
-    setImageFile(null)
-    setImagePreview('')
-  }
-
-  const pickVideo = (event) => {
-    const file = event.target.files[0]
-    event.target.value = ''
-    if (!file) return
-    if (videoPreview !== '') URL.revokeObjectURL(videoPreview)
-    setVideoFile(file)
-    setVideoPreview(URL.createObjectURL(file))
-  }
-
-  const removeVideo = () => {
-    URL.revokeObjectURL(videoPreview)
-    setVideoFile(null)
-    setVideoPreview('')
+  const removeAttachment = (index) => {
+    URL.revokeObjectURL(attachments[index].preview)
+    setAttachments(attachments.filter((item, i) => i !== index))
+    setMediaError('')
   }
 
   const handleSubmit = async () => {
@@ -111,16 +113,12 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
     setIsSubmitting(true)
     setError('')
     try {
-      // upload the files first, the post stores the urls the backend sends back
-      let imageUrl = null
-      if (imageFile !== null) {
-        const uploaded = await uploadPostMedia(imageFile)
-        imageUrl = uploaded.url
-      }
-      let videoUrl = null
-      if (videoFile !== null) {
-        const uploaded = await uploadPostMedia(videoFile)
-        videoUrl = uploaded.url
+      // upload the files one by one, the post stores the urls the backend sends back
+      // (the backend checks the real file type, so kind comes from its answer)
+      const media = []
+      for (const attachment of attachments) {
+        const uploaded = await uploadPostMedia(attachment.file)
+        media.push({ kind: uploaded.type, url: uploaded.url })
       }
 
       await createPost({
@@ -128,8 +126,7 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
         title: title.trim(),
         body: body.trim(),
         tag,
-        image: imageUrl,
-        video: videoUrl,
+        media: media,
       })
       onPosted(community.name)
     } catch (err) {
@@ -246,7 +243,9 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
         </div>
 
         <div className="create-post-media">
-          <span className="create-post-media-label">Media (optional)</span>
+          <span className="create-post-media-label">
+            Images and videos (optional, {attachments.length}/{MAX_MEDIA})
+          </span>
           <div className="create-post-media-buttons">
             <button
               type="button"
@@ -254,7 +253,7 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
               onClick={() => imageInputRef.current.click()}
             >
               <UploadIcon />
-              <span>Add image</span>
+              <span>Add images</span>
             </button>
             <button
               type="button"
@@ -262,40 +261,46 @@ export default function CreatePostPage({ currentUser, onOpenAuth, onPosted }) {
               onClick={() => videoInputRef.current.click()}
             >
               <LinkIcon />
-              <span>Add video</span>
+              <span>Add videos</span>
             </button>
           </div>
 
+          {/* multiple: the user can pick several files at once */}
           <input
             ref={imageInputRef}
             type="file"
             accept="image/png,image/jpeg,image/gif,image/webp"
+            multiple
             hidden
-            onChange={pickImage}
+            onChange={(event) => pickFiles(event, 'image')}
           />
           <input
             ref={videoInputRef}
             type="file"
             accept="video/mp4,video/webm"
+            multiple
             hidden
-            onChange={pickVideo}
+            onChange={(event) => pickFiles(event, 'video')}
           />
 
-          {imagePreview !== '' && (
-            <div className="create-post-media-picked">
-              <img className="create-post-media-preview" src={imagePreview} alt="" />
-              <button type="button" className="create-post-media-remove" onClick={removeImage}>
-                Remove image
-              </button>
-            </div>
-          )}
+          {mediaError && <p className="create-post-error">{mediaError}</p>}
 
-          {videoPreview !== '' && (
-            <div className="create-post-media-picked">
-              <video className="create-post-media-preview" src={videoPreview} controls />
-              <button type="button" className="create-post-media-remove" onClick={removeVideo}>
-                Remove video
-              </button>
+          {attachments.length > 0 && (
+            <div className="create-post-media-grid">
+              {attachments.map((attachment, index) => (
+                <div key={attachment.preview} className="create-post-media-item">
+                  {attachment.kind === 'image' && <img src={attachment.preview} alt="" />}
+                  {attachment.kind === 'video' && <video src={attachment.preview} muted />}
+                  <button
+                    type="button"
+                    className="create-post-media-remove"
+                    title="Remove"
+                    onClick={() => removeAttachment(index)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

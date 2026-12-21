@@ -4,6 +4,7 @@ import LoginPanel from '../components/LoginPanel.jsx'
 import LeftNav from '../components/LeftNav.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import CommentTree, { CommentBox } from '../components/CommentTree.jsx'
+import MediaGallery from '../components/MediaGallery.jsx'
 import { UpArrow, DownArrow, CommentIcon, ShareIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
 import { createComment, fetchComments, fetchPost, POST_NOT_FOUND, voteComment, votePost } from '../api/post.js'
@@ -269,10 +270,14 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   if (post.user_vote === 1) voteClass = 'upvoted'
   if (post.user_vote === -1) voteClass = 'downvoted'
 
-  let mediaClass = 'image'
+  // the post's images and videos (the backend sends [] when there are none)
+  let media = []
+  if (post.media) {
+    media = post.media
+  }
+
   let textClass = 'post-detail-text'
   if (hideSpoiler) {
-    mediaClass = 'image blurred'
     textClass = 'post-detail-text blurred'
   }
 
@@ -312,23 +317,12 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
             )}
 
             <div className="content">
-              {post.image && (
-                <div className={mediaClass}>
-                  <div className="backdrop" style={{ backgroundImage: `url(${post.image})` }} />
-                  <img src={post.image} alt={post.title} />
-                </div>
-              )}
-
-              {post.video && (
-                <div className={mediaClass}>
-                  <video src={post.video} controls preload="metadata" />
-                </div>
-              )}
+              <MediaGallery media={media} blurred={hideSpoiler} alt={post.title} />
 
               {/* the full text, not cut after 3 lines like in the feed */}
               {post.body && <p className={textClass} dir="auto">{post.body}</p>}
 
-              {hideSpoiler && (post.body || post.image || post.video) && (
+              {hideSpoiler && (post.body || media.length > 0) && (
                 <button type="button" className="revealBtn" onClick={() => setRevealed(true)}>
                   View spoiler
                 </button>
