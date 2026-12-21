@@ -44,19 +44,19 @@
   gap: 6px;
   padding: 6px 12px;
   border-radius: var(--radius);
-  background: #46d160;
-  color: #0f172a;
+  background: var(--success);
+  color: var(--text-strong);
   font-size: 13px;
   font-weight: 800;
 }
 
 .mod-shield-badge.admin {
-  background: #1a1a1b;
-  color: #ffffff;
+  background: var(--black); /* the inverted pill: dark in light mode, light in dark mode */
+  color: var(--white);
 }
 
 .mod-shield-badge.admin svg {
-  color: #ff4500;
+  color: var(--orange);
 }
 
 .mod-community-picker {
@@ -82,8 +82,8 @@
 }
 
 .mod-community-t.all {
-  background: #1a1a1b;
-  color: #ff4500;
+  background: var(--black);
+  color: var(--orange);
 }
 
 .mod-community-picker select {
@@ -145,13 +145,13 @@
 }
 
 .mod-pill-btn.active-blue {
-  background: #0079d3;
+  background: var(--link);
   color: var(--on-accent);
 }
 
 .mod-pill-btn.active-dark {
-  background: #1a1a1b;
-  color: var(--on-accent);
+  background: var(--black); /* the inverted pill: dark in light mode, light in dark mode */
+  color: var(--white);
 }
 
 :root[data-theme="dark"] .mod-pill-btn.active-dark {
@@ -228,7 +228,7 @@
 .mod-kpi-badge-green {
   font-size: 12px;
   font-weight: 800;
-  color: #16a34a;
+  color: var(--success-text);
 }
 
 .mod-kpi-votes-row {
@@ -246,7 +246,7 @@
 }
 
 .mod-vote-down {
-  color: #7193ff;
+  color: var(--downvote);
 }
 
 .mod-sep {
@@ -265,11 +265,11 @@
 }
 
 .mod-dot-blue {
-  background: #0079d3;
+  background: var(--link);
 }
 
 .mod-dot-green {
-  background: #46d160;
+  background: var(--success);
 }
 
 .mod-charts-grid {
@@ -377,7 +377,7 @@
 }
 
 .mod-text-blue {
-  color: #0079d3;
+  color: var(--link);
   font-weight: 700;
 }
 
@@ -532,7 +532,7 @@
 }
 
 .mod-error-text {
-  color: #dc2626 !important;
+  color: var(--red) !important;
   font-weight: 600;
   margin: 0 !important;
 }
@@ -540,8 +540,8 @@
 .mod-error-banner {
   padding: 10px 14px;
   border-radius: 10px;
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-bg);
+  color: var(--danger-text);
   font-size: 13px;
   font-weight: 600;
 }

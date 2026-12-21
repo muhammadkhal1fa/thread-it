@@ -176,11 +176,11 @@ export default function TopicPieChart({ topics }) {
               cy={cy}
               r="70"
               fill="none"
-              stroke="rgba(0,0,0,0.12)"
+              style={{ stroke: 'var(--border)' }}
               strokeWidth="18"
               strokeDasharray="6 4"
             />
-            <text x={cx} y={cy + 4} textAnchor="middle" fill="rgba(0,0,0,0.55)" fontSize="12">
+            <text x={cx} y={cy + 4} textAnchor="middle" style={{ fill: 'var(--muted)' }} fontSize="12">
               No topics yet
             </text>
           </svg>
@@ -246,10 +246,10 @@ export default function TopicPieChart({ topics }) {
                   key={slice.name}
                   d={d}
                   fill={slice.color}
-                  stroke="#ffffff"
                   strokeWidth="1.5"
                   transform={`translate(${dx.toFixed(2)}, ${dy.toFixed(2)})`}
-                  style={{ cursor: 'pointer', transition: 'transform 150ms ease' }}
+                  // the outline between slices matches the card behind the chart
+                  style={{ stroke: 'var(--white)', cursor: 'pointer', transition: 'transform 150ms ease' }}
                   onMouseEnter={() => setActiveIndex(slice.idx)}
                   onClick={() => setActiveIndex(slice.idx)}
                 />
@@ -262,7 +262,7 @@ export default function TopicPieChart({ topics }) {
                   x={cx}
                   y={cy - 2}
                   textAnchor="middle"
-                  fill="#000000"
+                  style={{ fill: 'var(--text-strong)' }}
                   fontSize="18"
                   fontWeight="800"
                 >
@@ -272,7 +272,7 @@ export default function TopicPieChart({ topics }) {
                   x={cx}
                   y={cy + 15}
                   textAnchor="middle"
-                  fill="rgba(0,0,0,0.6)"
+                  style={{ fill: 'var(--muted)' }}
                   fontSize="12"
                 >
                   labels

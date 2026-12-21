@@ -83,6 +83,11 @@
   outline: none;
 }
 
+/* password boxes: room on the right for the eye button */
+.auth-input.has-toggle input {
+  padding-right: 52px;
+}
+
 .auth-input input:hover {
   background: var(--pill-hover);
 }
