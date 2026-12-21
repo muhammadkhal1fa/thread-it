@@ -12,6 +12,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
   const [posts, setPosts] = useState([]); //either contains posts or doenst
   const [loading, setLoading] = useState(true); //start in waiting state
   const [error, setError] = useState(false); //start with no error
+  const [sortBy, setSortBy] = useState("Hot"); // 'Hot', 'New' or 'Top'
 
   // runs once when the page opens
   useEffect(() => {
@@ -89,6 +90,17 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     }
   };
 
+  // Hot keeps the feed's recommended order, New and Top re-order the loaded posts
+  let sortedPosts = posts;
+  if (sortBy === "New") {
+    sortedPosts = [...posts].sort(
+      (a, b) => new Date(b.date_of_publish) - new Date(a.date_of_publish),
+    );
+  }
+  if (sortBy === "Top") {
+    sortedPosts = [...posts].sort((a, b) => b.score - a.score);
+  }
+
   return (
     <div className="home">
       <div className="home-left">
@@ -100,13 +112,13 @@ export default function HomePage({ currentUser, onOpenAuth }) {
       </div>
       <main className="home-center">
         <div className="home-feed">
-          <SortTabs />
+          <SortTabs selected={sortBy} onSelect={setSortBy} />
 
           {loading && <p>Loading…</p>}
           {error && <p>Couldn't load the feed.</p>}
           {!loading && !error && posts.length === 0 && <p>No posts yet.</p>}
 
-          {posts.map((p) => (
+          {sortedPosts.map((p) => (
             <PostCard key={p.post_id} post={p} onVote={handleVote} onJoin={handleJoin} />
           ))}
         </div>
