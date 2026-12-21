@@ -58,6 +58,9 @@ export default function CommunityHeader({ community, isJoined, isRequested, onTo
               type="button"
               className="btn community-create-btn"
               onClick={onCreatePost}
+              // only members can post here (the backend checks it too), so it's greyed out until you join
+              disabled={!isJoined}
+              title={isJoined ? undefined : 'Join t/' + community.name + ' to post'}
             >
               <PlusIcon />
               <span>Create Post</span>
