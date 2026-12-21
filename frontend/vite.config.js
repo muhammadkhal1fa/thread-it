@@ -17,6 +17,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
         },
+        '/socket.io': {
+          target: `http://127.0.0.1:${env.PORT || 4000}`,
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
   }

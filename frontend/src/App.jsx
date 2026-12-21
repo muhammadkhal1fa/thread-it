@@ -9,6 +9,7 @@ import AuthPopUp from './components/AuthPopUp.jsx'
 import ModAnalyticsPage from './moderation/pages/ModAnalyticsPage.jsx'
 import CreatePostPage from './pages/CreatePostPage.jsx'
 import CreateCommunityPage from './pages/CreateCommunityPage.jsx'
+import ChatPage from './pages/ChatPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import PostDetailPage from './pages/PostDetailPage.jsx'
 import { logout } from './api/auth.js'
@@ -120,6 +121,8 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/mod/analytics/*" element={<ModAnalyticsPage onBackHome={() => navigate('/')} />} />
         <Route path="/communities/new" element={<CreateCommunityPage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
+        {/* the ? makes :chatId optional, so /chat and /chat/4 both open the chat page */}
+        <Route path="/chat/:chatId?" element={<ChatPage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
 

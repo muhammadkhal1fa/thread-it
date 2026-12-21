@@ -69,6 +69,15 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
           </svg>
           <span>Mod Insights</span>
         </NavLink>
+        {currentUser && (
+          <NavLink
+            to="/chat"
+            className={({ isActive }) => (isActive ? 'navbar-chat active' : 'navbar-chat')}
+            title="Chat"
+          >
+            <ChatIcon />
+          </NavLink>
+        )}
         {/* only logged in users can create posts */}
         {currentUser && (
           <Link to="/submit" className="btn navbar-create">
@@ -182,6 +191,14 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
         </div>
       </nav>
     </header>
+  )
+}
+
+function ChatIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z" />
+    </svg>
   )
 }
 
