@@ -66,6 +66,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState('')
   // the logged in user, or null when nobody is logged in
   const [currentUser, setCurrentUser] = useState(null)
+  const [authLoaded, setAuthLoaded] = useState(false)
 
   useEffect(() => {
     const loadCurrentUser = async () => {
@@ -76,6 +77,8 @@ export default function App() {
         setCurrentUser(data.user)
       } catch (err) {
         console.error(err)
+      } finally {
+        setAuthLoaded(true)
       }
     }
     loadCurrentUser()
@@ -155,7 +158,22 @@ export default function App() {
             />
           }
         />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route
+          path="/settings"
+          element={
+            <SettingsPage
+              currentUser={currentUser}
+              authLoaded={authLoaded}
+              onOpenAuth={setAuthMode}
+              onUserUpdated={setCurrentUser}
+              onAccountDeleted={() => {
+                setCurrentUser(null)
+                setJoinedCommunities([])
+                navigate('/')
+              }}
+            />
+          }
+        />
         <Route path="/mod/analytics/*" element={<ModAnalyticsPage onBackHome={() => navigate('/')} />} />
         <Route path="/communities/new" element={<CreateCommunityPage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         {/* the ? makes :chatId optional, so /chat and /chat/4 both open the chat page */}
