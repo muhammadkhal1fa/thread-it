@@ -46,6 +46,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
   const [commentsPage, setCommentsPage] = useState(1)
   const [hasMoreComments, setHasMoreComments] = useState(false)
   const [listError, setListError] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   // the Message button: true while the chat is being opened, and the error to show under it
   const [isOpeningChat, setIsOpeningChat] = useState(false)
   const [chatError, setChatError] = useState('')
@@ -166,8 +167,9 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
     }
   }
 
-  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  // the author deleted their post from its ... menu (PostCard's dialog already asked to confirm)
   const handleDelete = async (postId) => {
+    setDeleteError('')
     try {
       await deletePost(postId)
       setPosts(posts.filter((post) => post.post_id !== postId))
@@ -178,7 +180,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
         onOpenAuth('login')
         return
       }
-      window.alert(err.message)
+      setDeleteError(err.message)
     }
   }
 
@@ -335,6 +337,7 @@ export default function ProfilePage({ username, currentUser, onOpenAuth }) {
         </div>
 
         <div className="profile-feed">
+          {deleteError && <p className="feed-error" role="alert">{deleteError}</p>}
           {feed}
         </div>
       </div>

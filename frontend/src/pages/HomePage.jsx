@@ -14,6 +14,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
   const [posts, setPosts] = useState([]); //either contains posts or doenst
   const [loading, setLoading] = useState(true); //start in waiting state
   const [error, setError] = useState(false); //start with no error
+  const [deleteError, setDeleteError] = useState("");
   const [sortBy, setSortBy] = useState("Hot"); // 'Hot', 'New' or 'Top'
   const { isJoined, reloadJoined } = useJoinedCommunities(); // shared list of joined communities
   const [reportingPost, setReportingPost] = useState(null);
@@ -95,8 +96,9 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     }
   };
 
-  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  // the author deleted their post from its ... menu (PostCard's dialog already asked to confirm)
   const handleDelete = async (postId) => {
+    setDeleteError("");
     try {
       await deletePost(postId);
       setPosts((current) => current.filter((p) => p.post_id !== postId));
@@ -105,7 +107,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
         onOpenAuth("login");
         return;
       }
-      window.alert(err.message);
+      setDeleteError(err.message);
     }
   };
 
@@ -135,6 +137,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
 
           {loading && <p>Loading…</p>}
           {error && <p>Couldn't load the feed.</p>}
+          {deleteError && <p className="feed-error" role="alert">{deleteError}</p>}
           {!loading && !error && posts.length === 0 && <p>No posts yet.</p>}
 
           {sortedPosts.map((p) => (
