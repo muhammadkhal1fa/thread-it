@@ -48,7 +48,6 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
           <NavLink
             to="/chat"
             className={({ isActive }) => (isActive ? 'navbar-chat active' : 'navbar-chat')}
-            aria-label="Chat"
             title="Chat"
           >
             <ChatIcon />
@@ -143,7 +142,7 @@ export default function Navbar({ currentUser, onOpenAuth, onLogOut }) {
 
 function ChatIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z" />
     </svg>
   )

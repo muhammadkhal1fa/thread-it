@@ -10,7 +10,8 @@ function notLoggedInError() {
 async function responseError(response, fallback) {
   if (response.status === 401) return notLoggedInError()
   const data = await response.json().catch(() => null)
-  return new Error(data?.error || fallback)
+  if (data && data.error) return new Error(data.error)
+  return new Error(fallback)
 }
 
 // returns { chat_id, created_at } or existing chat 
@@ -36,11 +37,12 @@ export async function fetchChats() {
 // pass afterMessageId to get only the messages newer than that one
 // returns [{ message_id, sender_id, body, created_at }]
 export async function fetchMessages(chatId, afterMessageId) {
-  const params = new URLSearchParams()
-  if (afterMessageId !== undefined) params.set('after', String(afterMessageId))
-  const query = params.size ? '?' + params.toString() : ''
+  let url = `/api/chats/${chatId}/messages`
+  if (afterMessageId !== undefined) {
+    url += '?after=' + afterMessageId
+  }
 
-  const response = await fetch(`/api/chats/${chatId}/messages${query}`)
+  const response = await fetch(url)
   if (!response.ok) throw await responseError(response, 'Could not load messages')
   const data = await response.json()
   return data.messages

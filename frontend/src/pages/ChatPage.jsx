@@ -81,7 +81,6 @@ export default function ChatPage({ currentUser, onOpenAuth }) {
           <button
             type="button"
             className={isNewChatOpen ? 'chat-icon-button active' : 'chat-icon-button'}
-            aria-label="Start new chat"
             title="Start new chat"
             onClick={() => setIsNewChatOpen((open) => !open)}
           >
@@ -361,7 +360,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
       setSendError(err.message)
     } finally {
       setIsSending(false)
-      inputRef.current?.focus()
+      if (inputRef.current) inputRef.current.focus()
     }
   }
 
@@ -379,7 +378,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
   return (
     <div className="chat-conversation">
       <header className="chat-conversation-header">
-        <button type="button" className="chat-icon-button chat-back" aria-label="Back to chats" onClick={onBack}>
+        <button type="button" className="chat-icon-button chat-back" title="Back to chats" onClick={onBack}>
           <BackIcon />
         </button>
         <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" />
@@ -442,8 +441,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
                   <button
                     type="button"
                     className="chat-message-delete"
-                    aria-label="Delete message"
-                    title="Delete message"
+                            title="Delete message"
                     onClick={() => handleDelete(message.message_id)}
                   >
                     <TrashIcon />
@@ -484,7 +482,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
           <button
             type="submit"
             className="chat-send"
-            aria-label="Send message"
+            title="Send message"
             disabled={trimmed === '' || isSending}
           >
             <SendIcon />
@@ -518,7 +516,7 @@ function timeLabel(dateText) {
 
 function ChatBubbleIcon({ size = 20 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z" />
     </svg>
   )
@@ -526,7 +524,7 @@ function ChatBubbleIcon({ size = 20 }) {
 
 function PlusIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="5" y1="12" x2="19" y2="12" />
     </svg>
@@ -535,7 +533,7 @@ function PlusIcon() {
 
 function BackIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="15 18 9 12 15 6" />
     </svg>
   )
@@ -543,7 +541,7 @@ function BackIcon() {
 
 function SendIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
       <path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z" />
     </svg>
   )
@@ -551,7 +549,7 @@ function SendIcon() {
 
 function TrashIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="3 6 5 6 21 6" />
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
       <path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
