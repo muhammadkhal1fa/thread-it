@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { formatCount, timeAgo } from "../utils/format.js";
+import { formatCount, getUserIcon, scoreToShow, showDefaultUserIcon, timeAgo } from "../utils/format.js";
 import {
   UpArrow,
   DownArrow,
@@ -10,12 +10,14 @@ import {
 } from "./postCardIcons.jsx";
 
 import MediaGallery from "./MediaGallery.jsx";
+import CommunityIcon from "./CommunityIcon.jsx";
 
 import "./PostCard.css";
 
 // isJoined: the user is already a member of the post's community, so there is no Join button
 // onDelete(postId): called after the author confirms deleting their post from the ... menu
 // onReport(post): called when a non-author clicks Report from the ... menu
+// showAuthor: in a community's own feed, show who posted (u/name) instead of the community, and no Join button
 export default function PostCard({
   post,
   onVote,
@@ -24,6 +26,7 @@ export default function PostCard({
   onDelete,
   onReport,
   currentUserId,
+  showAuthor,
 }) {
   const navigate = useNavigate()
   const [copied, setCopied] = useState(false);
@@ -124,10 +127,21 @@ export default function PostCard({
     <article className="postCard" onClick={openPost}>
       <div className="postCardTop">
         <div className="postCardTopLeft">
-          <span className="userPic" aria-hidden="true"></span>
-          <Link className="communityName" to={communityUrl}>
-            t/{post.community?.name}
-          </Link>
+          {/* the community's picture next to t/name, or the author's picture next to u/name in a community's feed */}
+          {!showAuthor && <CommunityIcon community={post.community} className="userPic" />}
+          {showAuthor && (
+            <img className="userPic" src={getUserIcon(post.author.pfp)} alt="" onError={showDefaultUserIcon} />
+          )}
+          {!showAuthor && (
+            <Link className="communityName" to={communityUrl}>
+              t/{post.community?.name}
+            </Link>
+          )}
+          {showAuthor && (
+            <Link className="communityName" to={'/u/' + encodeURIComponent(post.author.username)}>
+              u/{post.author.username}
+            </Link>
+          )}
           <span className="dot" aria-hidden="true">
             •
           </span>
@@ -137,7 +151,8 @@ export default function PostCard({
         </div>
 
         <div className="postCardTopRight">
-          {!isJoined && (
+          {/* in the community's own feed the header already has the Join button */}
+          {!isJoined && !showAuthor && (
             <button
               type="button"
               className="joinBtn"
@@ -239,7 +254,7 @@ export default function PostCard({
           >
             <UpArrow />
           </button>
-          <span className="score">{formatCount(post.score)}</span>
+          <span className="score">{formatCount(scoreToShow(post.score))}</span>
           <button
             type="button"
             className="downvote"

@@ -3,7 +3,8 @@ import { Link, NavLink, useNavigate, useParams } from 'react-router'
 import { io } from 'socket.io-client'
 import { NOT_LOGGED_IN, deleteMessage, fetchChats, fetchMessages, sendMessage, startChat } from '../api/chat.js'
 import { fetchSearch } from '../api/search.js'
-import { getUserIcon } from '../utils/format.js'
+import { fetchUser } from '../api/user.js'
+import { getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import './ChatPage.css'
 
 const MAX_MESSAGE_LENGTH = 10000 // same limit as the backend
@@ -154,7 +155,7 @@ function ChatList({ chats, status, onRetry }) {
             to={'/chat/' + chat.chat_id}
             className={({ isActive }) => (isActive ? 'chat-list-item active' : 'chat-list-item')}
           >
-            <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" />
+            <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" onError={showDefaultUserIcon} />
             <span className="chat-list-text">
               <span className="chat-list-name">{chat.displayname || chat.username}</span>
               <span className="chat-list-sub">u/{chat.username}</span>
@@ -233,7 +234,7 @@ function NewChatSearch({ currentUserId, onPick, onClose }) {
                 disabled={isStarting}
                 onClick={() => handlePick(user.user_id)}
               >
-                <img className="chat-avatar" src={getUserIcon(user.pfp)} alt="" />
+                <img className="chat-avatar" src={getUserIcon(user.pfp)} alt="" onError={showDefaultUserIcon} />
                 <span className="chat-list-text">
                   <span className="chat-list-name">{user.displayname || user.username}</span>
                   <span className="chat-list-sub">u/{user.username}</span>
@@ -257,9 +258,24 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [sendError, setSendError] = useState('')
+  // the logged in user's own picture for their messages (/auth/me doesn't include it, like in the Navbar)
+  const [myPfp, setMyPfp] = useState(null)
 
   const listRef = useRef(null)
   const inputRef = useRef(null)
+
+  // load the user's own picture once
+  useEffect(() => {
+    const loadMyPfp = async () => {
+      try {
+        const me = await fetchUser(currentUser.user_id)
+        setMyPfp(me.pfp)
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    loadMyPfp()
+  }, [currentUser.user_id])
   const stickToBottom = useRef(true) // false once the user scrolls up to read older messages
 
   // adds messages we don't have yet, kept in id order
@@ -383,7 +399,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
         </button>
         {/* the other person's picture and name open their profile */}
         <Link className="chat-profile-link" to={'/u/' + encodeURIComponent(chat.username)}>
-          <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" />
+          <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" onError={showDefaultUserIcon} />
           <div className="chat-list-text">
             <span className="chat-list-name">{otherName}</span>
             <span className="chat-list-sub">u/{chat.username}</span>
@@ -397,7 +413,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
 
         {status === 'ready' && messages.length === 0 && (
           <div className="chat-intro">
-            <img className="chat-avatar chat-avatar-large" src={getUserIcon(chat.pfp)} alt="" />
+            <img className="chat-avatar chat-avatar-large" src={getUserIcon(chat.pfp)} alt="" onError={showDefaultUserIcon} />
             <h2>{otherName}</h2>
             <p>This is the start of your chat with u/{chat.username}. Say hi!</p>
           </div>
@@ -423,7 +439,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
               <div className={startsGroup ? 'chat-message starts-group' : 'chat-message'}>
                 <div className="chat-message-gutter">
                   {startsGroup ? (
-                    <img className="chat-avatar" src={getUserIcon(isMine ? null : chat.pfp)} alt="" />
+                    <img className="chat-avatar" src={getUserIcon(isMine ? myPfp : chat.pfp)} alt="" onError={showDefaultUserIcon} />
                   ) : (
                     <span className="chat-message-hover-time">{timeLabel(message.created_at)}</span>
                   )}

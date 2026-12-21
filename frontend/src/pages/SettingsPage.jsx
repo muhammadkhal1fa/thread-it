@@ -7,7 +7,7 @@ import {
   updateUserProfile,
   uploadUserAvatar,
 } from '../api/user.js'
-import { getUserIcon } from '../utils/format.js'
+import { getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import './SettingsPage.css'
 
 const TABS = [
@@ -516,6 +516,7 @@ export default function SettingsPage({
                     className="settings-avatar-thumb"
                     src={avatarUrl}
                     alt="Profile picture preview"
+                    onError={showDefaultUserIcon}
                   />
                   <span className="settings-row-chevron" aria-hidden="true">
                     <ChevronRightIcon />
@@ -707,6 +708,7 @@ export default function SettingsPage({
                     className="settings-avatar-preview"
                     src={draftAvatarUrl || '/user-icon.png'}
                     alt="New profile picture preview"
+                    onError={showDefaultUserIcon}
                   />
                   <div className="settings-avatar-controls">
                     <label className="btn btn-grey settings-upload-btn">

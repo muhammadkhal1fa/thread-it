@@ -57,6 +57,17 @@
   margin-inline-end: 2px;
 }
 
+/* a community without a picture: its first letter on orange (like the left nav) */
+span.userPic {
+  display: grid;
+  place-items: center;
+  background: var(--orange);
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
 .communityName {
   font-weight: 600;
   color: var(--text-strong);

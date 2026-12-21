@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { getUserIcon } from '../utils/format.js'
+import { getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import './SearchBar.css'
 
 // wait this long after the last keystroke before asking the backend
@@ -215,7 +215,7 @@ export default function SearchBar() {
                   onClick={clearSearch}
                   onMouseEnter={() => setActiveIndex(index)}
                 >
-                  <img className="search-suggest-icon" src={item.icon} alt="" />
+                  <img className="search-suggest-icon" src={item.icon} alt="" onError={showDefaultUserIcon} />
                   <span className="search-suggest-text">
                     <span className="search-suggest-title">{item.title}</span>
                     <span className="search-suggest-subtitle">{item.subtitle}</span>

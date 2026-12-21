@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useJoinedCommunities } from '../joinedCommunities.js'
+import CommunityIcon from './CommunityIcon.jsx'
 import './LeftNav.css'
 
 // Left column for logged-in users (logged-out users get LoginPanel instead).
@@ -13,17 +14,15 @@ export default function LeftNav({ active }) {
     <aside className="left-nav">
       <nav className="left-nav-links">
         <NavLink href="/" icon={<HomeIcon />} label="Home" isActive={active === 'home'} />
-        <NavLink href="#" icon={<PopularIcon />} label="Popular" isActive={active === 'popular'} />
         <NavLink href="/communities/new" icon={<PlusIcon />} label="Start a community" isActive={false} />
       </nav>
 
       <NavSection title="Communities">
-        <NavLink href="/communities/new" icon={<PlusIcon />} label="Start a community" isActive={false} />
         {communities.map((community) => (
           <NavLink
             key={community.community_id}
             href={'/t/' + encodeURIComponent(community.name)}
-            icon={<CommunityIcon community={community} />}
+            icon={<CommunityIcon community={community} className="left-nav-community-icon" />}
             label={'t/' + community.name}
             isActive={false}
           />
@@ -69,28 +68,10 @@ function NavSection({ title, children }) {
   )
 }
 
-// the community's picture, or its first letter on orange if it has none
-function CommunityIcon({ community }) {
-  if (community.image) {
-    return <img className="left-nav-community-icon" src={community.image} alt="" />
-  }
-  return <span className="left-nav-community-icon">{community.name[0]}</span>
-}
-
 function HomeIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 2.5 3 10v10.5c0 .8.7 1.5 1.5 1.5H9v-6c0-1.7 1.3-3 3-3s3 1.3 3 3v6h4.5c.8 0 1.5-.7 1.5-1.5V10l-9-7.5z" />
-    </svg>
-  )
-}
-
-function PopularIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" />
-      <polyline points="10 8 16 8 16 14" />
-      <line x1="16" y1="8" x2="8" y2="16" />
     </svg>
   )
 }

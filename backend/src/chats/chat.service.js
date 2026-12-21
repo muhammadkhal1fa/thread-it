@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { toPfpUrl } = require('../user/user.storage');
 
 const findOrCreateChat = async (userId, otherUserId) => {
   const a = Math.min(userId, otherUserId);
@@ -24,7 +25,8 @@ const listChats = async (userId) => {
      ORDER BY (SELECT MAX(message_id) FROM chat_messages WHERE chat_id = c.chat_id) DESC NULLS LAST`,
     [userId],
   );
-  return result.rows;
+  // the stored key of an uploaded avatar becomes its URL
+  return result.rows.map((row) => ({ ...row, pfp: toPfpUrl(row.pfp) }));
 };
 
 const isParticipant = async (userId, chatId) => {

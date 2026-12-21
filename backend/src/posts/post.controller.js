@@ -166,6 +166,7 @@ const list = async (req, res) => {
       sort,
       limit,
       offset,
+      req.session.userId, // for the viewer's own votes and can_edit
     );
 
     //hasMore tells the frontend if theres another page

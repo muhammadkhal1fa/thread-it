@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { fetchPopularCommunities } from '../api/community.js'
+import CommunityIcon from './CommunityIcon.jsx'
 import './Sidebar.css'
 
 // how many communities show at first, See more shows the rest (up to MAX_SHOWN)
@@ -42,7 +43,7 @@ export default function Sidebar() {
           {shown.map((community) => (
             <li key={community.community_id}>
               <Link to={'/t/' + encodeURIComponent(community.name)} className="community">
-                <CommunityIcon community={community} />
+                <CommunityIcon community={community} className="community-icon" />
                 <span>
                   <span className="community-name">t/{community.name}</span>
                   <span className="community-members">{memberLabel(community.member_count)}</span>
@@ -75,12 +76,4 @@ export default function Sidebar() {
 function memberLabel(count) {
   if (count === 1) return '1 member'
   return count.toLocaleString() + ' members'
-}
-
-// the community's picture, or its first letter on orange if it has none
-function CommunityIcon({ community }) {
-  if (community.image) {
-    return <img className="community-icon" src={community.image} alt="" />
-  }
-  return <span className="community-icon">{community.name[0]}</span>
 }

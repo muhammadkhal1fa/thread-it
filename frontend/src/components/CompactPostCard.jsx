@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { countLabel, timeAgo } from '../utils/format.js'
+import { countLabel, scoreToShow, timeAgo } from '../utils/format.js'
 import './CompactPostCard.css'
 
 // this component is the compacted post view that appears when you search for a post
@@ -43,7 +43,7 @@ export default function CompactPostCard({ post, highlight }) {
         </Link>
 
         <div className="compact-post-stats">
-          {countLabel(post.score, 'vote', 'votes')} · {countLabel(post.comment_count, 'comment', 'comments')}
+          {countLabel(scoreToShow(post.score), 'vote', 'votes')} · {countLabel(post.comment_count, 'comment', 'comments')}
         </div>
       </div>
 

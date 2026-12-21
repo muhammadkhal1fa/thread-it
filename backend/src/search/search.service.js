@@ -1,4 +1,8 @@
 const pool = require("../config/db");
+const { toPfpUrl } = require("../user/user.storage");
+
+// the stored key of an uploaded avatar becomes its URL (the chat page and search show these pictures)
+const withPfpUrl = (user) => ({ ...user, pfp: toPfpUrl(user.pfp) });
 
 // the ILIKE sql keyword uses '_' & '%' symbols as placeholders for one character
 // and character closure respectively. so we need to replace them in the query
@@ -37,7 +41,7 @@ const suggest = async (query) => {
     return {
         query,
         communities: communities.rows,
-        users: users.rows,
+        users: users.rows.map(withPfpUrl),
     };
 };
 
@@ -146,7 +150,7 @@ const searchUsers = async (query, limit, offset) => {
 
     const hasMore = rows.length > limit;
     return {
-        results: rows.slice(0, limit),
+        results: rows.slice(0, limit).map(withPfpUrl),
         has_more: hasMore,
     };
 };
