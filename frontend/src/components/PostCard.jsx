@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatCount, timeAgo } from "../utils/format.js";
 import {
@@ -12,10 +12,48 @@ import {
 import "./PostCard.css";
 
 // isJoined: the user is already a member of the post's community, so there is no Join button
-export default function PostCard({ post, onVote, onJoin, isJoined }) {
+// onDelete(postId): called after the author confirms deleting their post from the ... menu
+export default function PostCard({ post, onVote, onJoin, isJoined, onDelete }) {
   const navigate = useNavigate()
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  // the ... menu with Edit / Delete, only on the user's own posts (the backend sends can_edit)
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const menuRef = useRef(null)
+
+  // while the menu is open, close it when the user clicks anywhere outside it
+  useEffect(() => {
+    if (!isMenuOpen) return
+
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setIsMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [isMenuOpen])
+
+  const toggleMenu = () => {
+    if (post.can_edit) {
+      setIsMenuOpen(!isMenuOpen)
+    }
+  }
+
+  // editing happens on the post page, this opens it with the editor already open
+  const editPost = () => {
+    setIsMenuOpen(false)
+    navigate(postUrl, { state: { edit: true } })
+  }
+
+  const deletePost = () => {
+    setIsMenuOpen(false)
+    if (!window.confirm("Delete this post? This can't be undone.")) return
+    if (onDelete) onDelete(post.post_id)
+  }
 
   const postUrl = `/post/${post.post_id}`;
   const communityUrl = `/t/${encodeURIComponent(post.community?.name)}`;
@@ -23,7 +61,9 @@ export default function PostCard({ post, onVote, onJoin, isJoined }) {
   const voteClass =
     userVote === 1 ? "upvoted" : userVote === -1 ? "downvoted" : "";
 
-  const isSpoiler = (post.tags & 1) !== 0; // bit 1 = spoiler
+  const isSpoiler = (post.tag & 1) !== 0; // bit 1 = spoiler
+  const isBrandAffiliate = (post.tag & 2) !== 0 // bit 2 = brand affiliate
+  const isNsfw = (post.tag & 4) !== 0 // bit 4 = NSFW
   const hideSpoiler = isSpoiler && !revealed;
 
   // clicking the active arrow again removes the vote
@@ -43,7 +83,7 @@ export default function PostCard({ post, onVote, onJoin, isJoined }) {
   // clicking anywhere on the card opens the post, like reddit
   // but not when the click was on a link / button / video, or the user was selecting text
   const openPost = (event) => {
-    if (event.target.closest('a, button, video')) return
+    if (event.target.closest('a, button, video, .optionsMenu')) return
     if (window.getSelection().toString() !== '') return
     navigate(postUrl)
   }
@@ -76,9 +116,17 @@ export default function PostCard({ post, onVote, onJoin, isJoined }) {
               Join
             </button>
           )}
-          <button type="button" className="options" aria-label="More options">
-            <DotsIcon />
-          </button>
+          <div className="optionsWrap" ref={menuRef}>
+            <button type="button" className="options" aria-label="More options" onClick={toggleMenu}>
+              <DotsIcon />
+            </button>
+            {isMenuOpen && (
+              <div className="optionsMenu">
+                <button type="button" onClick={editPost}>Edit</button>
+                <button type="button" onClick={deletePost}>Delete</button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -86,9 +134,11 @@ export default function PostCard({ post, onVote, onJoin, isJoined }) {
         {post.title}
       </Link>
 
-      {(isSpoiler || post.flair) && (
+      {(isSpoiler || isBrandAffiliate || isNsfw || post.flair) && (
         <div className="tags">
           {isSpoiler && <span className="spoilerTag">Spoiler</span>}
+          {isNsfw && <span className="nsfwTag">NSFW</span>}
+          {isBrandAffiliate && <span className="brandTag">Brand affiliate</span>}
           {post.flair && (
             <span className="flair" dir="auto">
               {post.flair}

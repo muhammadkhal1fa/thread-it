@@ -6,7 +6,7 @@ import Sidebar from "../components/Sidebar.jsx";
 import PostCard from "../components/PostCard.jsx";
 import { joinCommunity, NOT_LOGGED_IN } from "../api/community.js";
 import { useJoinedCommunities } from "../joinedCommunities.js";
-import { votePost } from "../api/post.js";
+import { deletePost, votePost } from "../api/post.js";
 import "./HomePage.css";
 
 export default function HomePage({ currentUser, onOpenAuth }) {
@@ -93,6 +93,20 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     }
   };
 
+  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  const handleDelete = async (postId) => {
+    try {
+      await deletePost(postId);
+      setPosts((current) => current.filter((p) => p.post_id !== postId));
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth("login");
+        return;
+      }
+      window.alert(err.message);
+    }
+  };
+
   // Hot keeps the feed's recommended order, New and Top re-order the loaded posts
   let sortedPosts = posts;
   if (sortBy === "New") {
@@ -127,6 +141,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
               post={p}
               onVote={handleVote}
               onJoin={handleJoin}
+              onDelete={handleDelete}
               isJoined={isJoined(p.community.community_id)}
             />
           ))}

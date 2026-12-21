@@ -54,6 +54,51 @@ export async function voteComment(postId, commentId, value) {
   return response.json()
 }
 
+// changes the text and tags of your own post (the backend doesn't allow changing the title)
+// body null removes the text, tag is the bit mask (see TAG_VALUES). returns the updated post row
+export async function editPost(postId, { body, tag }) {
+  const response = await fetch(`/api/post/${postId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body, tag }),
+  })
+  if (response.status === 401) throw notLoggedInError()
+
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok) {
+    let message = 'Could not edit the post'
+    if (data && data.error) message = data.error
+    throw new Error(message)
+  }
+  return data
+}
+
+// deletes your own post for good (204, no body)
+export async function deletePost(postId) {
+  const response = await fetch(`/api/post/${postId}`, {
+    method: 'DELETE',
+  })
+  if (response.status === 401) throw notLoggedInError()
+
+  if (!response.ok) {
+    let data = null
+    try {
+      data = await response.json()
+    } catch {
+      data = null
+    }
+    let message = 'Could not delete the post'
+    if (data && data.error) message = data.error
+    throw new Error(message)
+  }
+}
+
 // the post's comments as a tree: every comment has a replies array. sort is 'old' or 'new'
 export async function fetchComments(postId, sort) {
   const response = await fetch(`/api/posts/${postId}/comments?sort=${sort}`)
