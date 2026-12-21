@@ -18,6 +18,10 @@ export default function HomePage({ currentUser, onOpenAuth }) {
   const [sortBy, setSortBy] = useState("Hot"); // 'Hot', 'New' or 'Top'
   const { isJoined, reloadJoined } = useJoinedCommunities(); // shared list of joined communities
   const [reportingPost, setReportingPost] = useState(null);
+  const [hasMore, setHasMore] = useState(false); // the backend has more posts after these
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(false);
+  const feedBottom = useRef(null); // an empty div under the last post
 
   // runs once when the page opens
   useEffect(() => {
@@ -27,6 +31,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
         if (!res.ok) throw new Error("Feed request failed");
         const data = await res.json();
         setPosts(data.posts);
+        setHasMore(data.has_more);
       } catch (err) {
         console.error(err);
         setError(true);
@@ -36,6 +41,38 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     };
     loadFeed();
   }, []); //run once when the page opens
+
+  // when the user scrolls near the bottom of the feed, load the next 25 posts
+  useEffect(() => {
+    const bottom = feedBottom.current;
+    if (!bottom || !hasMore || loadingMore) return;
+
+    const observer = new IntersectionObserver(
+      async (entries) => {
+        if (!entries[0].isIntersecting) return;
+        observer.disconnect(); // only one request at a time
+        setLoadingMore(true);
+        try {
+          // the posts we already have, so the backend only sends new ones
+          const shownIds = posts.map((p) => p.post_id).join(",");
+          const res = await fetch("/api/recommendations/feed?exclude=" + shownIds);
+          if (!res.ok) throw new Error("Feed request failed");
+          const data = await res.json();
+          setPosts((current) => current.concat(data.posts));
+          setHasMore(data.has_more);
+        } catch (err) {
+          console.error(err);
+          setMoreError(true);
+          setHasMore(false);
+        } finally {
+          setLoadingMore(false);
+        }
+      },
+      { rootMargin: "600px" }, // start loading a bit before the bottom is on screen
+    );
+    observer.observe(bottom);
+    return () => observer.disconnect();
+  }, [hasMore, loadingMore, posts]);
 
   // copies the changes into one post of the feed
   const updatePost = (postId, changes) => {
@@ -159,6 +196,11 @@ export default function HomePage({ currentUser, onOpenAuth }) {
               }}
             />
           ))}
+
+          <div ref={feedBottom} />
+          {loadingMore && <p>Loading more…</p>}
+          {moreError && <p>Couldn't load more posts.</p>}
+          {!loading && !error && !hasMore && posts.length > 0 && <p>You've reached the end.</p>}
         </div>
         <Sidebar />
       </main>
