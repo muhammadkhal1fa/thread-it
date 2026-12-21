@@ -62,9 +62,7 @@ export default function ChatPage({ currentUser, onOpenAuth }) {
     return (
       <main className="chat-page">
         <div className="chat-empty chat-empty-full">
-          <ChatBubbleIcon size={56} />
-          <h1>Chat with other users</h1>
-          <p>Log in to send and receive messages.</p>
+          <p>Log in to see your chats.</p>
           <button type="button" className="btn btn-primary" onClick={() => onOpenAuth('login')}>Log In</button>
         </div>
       </main>
@@ -103,12 +101,12 @@ export default function ChatPage({ currentUser, onOpenAuth }) {
       <section className="chat-main">
         {chatId === null && (
           <div className="chat-empty">
-            <ChatBubbleIcon size={56} />
-            <h2>Welcome to chat!</h2>
-            <p>Start a direct chat with another user.</p>
-            <button type="button" className="btn btn-primary" onClick={() => setIsNewChatOpen(true)}>
-              Start new chat
-            </button>
+            <p>
+              Select a chat, or{' '}
+              <button type="button" className="chat-link-button" onClick={() => setIsNewChatOpen(true)}>
+                start a new one
+              </button>
+            </p>
           </div>
         )}
 
@@ -116,8 +114,7 @@ export default function ChatPage({ currentUser, onOpenAuth }) {
 
         {chatId !== null && chatsStatus !== 'loading' && !openChat && (
           <div className="chat-empty">
-            <h2>Chat not found</h2>
-            <p>It may not exist, or you are not part of it.</p>
+            <p>This chat doesn't exist, or you're not part of it.</p>
           </div>
         )}
 
@@ -145,7 +142,7 @@ function ChatList({ chats, status, onRetry }) {
       </p>
     )
   }
-  if (chats.length === 0) return <p className="chat-status">No chats yet. Press + to start one.</p>
+  if (chats.length === 0) return <p className="chat-status">No chats yet</p>
 
   return (
     <ul className="chat-list">
@@ -156,14 +153,22 @@ function ChatList({ chats, status, onRetry }) {
             className={({ isActive }) => (isActive ? 'chat-list-item active' : 'chat-list-item')}
           >
             <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" onError={showDefaultUserIcon} />
-            <span className="chat-list-text">
-              <span className="chat-list-name">{chat.displayname || chat.username}</span>
-              <span className="chat-list-sub">u/{chat.username}</span>
-            </span>
+            <UserLabel user={chat} />
           </NavLink>
         </li>
       ))}
     </ul>
+  )
+}
+
+// display name with u/username under it, or only u/username when there is no separate display name
+function UserLabel({ user }) {
+  const hasDisplayName = user.displayname && user.displayname !== user.username
+  return (
+    <span className="chat-list-text">
+      <span className="chat-list-name">{hasDisplayName ? user.displayname : 'u/' + user.username}</span>
+      {hasDisplayName && <span className="chat-list-sub">u/{user.username}</span>}
+    </span>
   )
 }
 
@@ -235,10 +240,7 @@ function NewChatSearch({ currentUserId, onPick, onClose }) {
                 onClick={() => handlePick(user.user_id)}
               >
                 <img className="chat-avatar" src={getUserIcon(user.pfp)} alt="" onError={showDefaultUserIcon} />
-                <span className="chat-list-text">
-                  <span className="chat-list-name">{user.displayname || user.username}</span>
-                  <span className="chat-list-sub">u/{user.username}</span>
-                </span>
+                <UserLabel user={user} />
               </button>
             </li>
           ))}
@@ -263,6 +265,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
 
   const listRef = useRef(null)
   const inputRef = useRef(null)
+  const stickToBottom = useRef(true) // false once the user scrolls up to read older messages
 
   // load the user's own picture once
   useEffect(() => {
@@ -276,7 +279,6 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
     }
     loadMyPfp()
   }, [currentUser.user_id])
-  const stickToBottom = useRef(true) // false once the user scrolls up to read older messages
 
   // adds messages we don't have yet, kept in id order
   // (socket.io also sends us our own messages, which we already added after sending)
@@ -400,10 +402,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
         {/* the other person's picture and name open their profile */}
         <Link className="chat-profile-link" to={'/u/' + encodeURIComponent(chat.username)}>
           <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" onError={showDefaultUserIcon} />
-          <div className="chat-list-text">
-            <span className="chat-list-name">{otherName}</span>
-            <span className="chat-list-sub">u/{chat.username}</span>
-          </div>
+          <UserLabel user={chat} />
         </Link>
       </header>
 
@@ -411,13 +410,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
         {status === 'loading' && <p className="chat-status">Loading messages…</p>}
         {status === 'error' && <p className="chat-status">{loadError}</p>}
 
-        {status === 'ready' && messages.length === 0 && (
-          <div className="chat-intro">
-            <img className="chat-avatar chat-avatar-large" src={getUserIcon(chat.pfp)} alt="" onError={showDefaultUserIcon} />
-            <h2>{otherName}</h2>
-            <p>This is the start of your chat with u/{chat.username}. Say hi!</p>
-          </div>
-        )}
+        {status === 'ready' && messages.length === 0 && <p className="chat-status">No messages yet</p>}
 
         {messages.map((message, index) => {
           const previous = messages[index - 1]
@@ -460,7 +453,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
                   <button
                     type="button"
                     className="chat-message-delete"
-                            title="Delete message"
+                    title="Delete message"
                     onClick={() => handleDelete(message.message_id)}
                   >
                     <TrashIcon />
@@ -512,7 +505,7 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
   )
 }
 
-// '2026-12-21' style key in the user's own time zone, to tell days apart
+// 'Mon Dec 21 2026', a key for the day in the user's own time zone, to tell days apart
 function dayKey(dateText) {
   return new Date(dateText).toDateString()
 }
@@ -531,14 +524,6 @@ function dayLabel(dateText) {
 // '3:07 PM'
 function timeLabel(dateText) {
   return new Date(dateText).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-}
-
-function ChatBubbleIcon({ size = 20 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z" />
-    </svg>
-  )
 }
 
 function PlusIcon() {
