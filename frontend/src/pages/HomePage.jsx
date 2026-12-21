@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import LoginPanel from "../components/LoginPanel.jsx";
 import LeftNav from "../components/LeftNav.jsx";
 import SortTabs from "../components/SortTabs.jsx";
@@ -6,12 +6,14 @@ import Sidebar from "../components/Sidebar.jsx";
 import PostCard from "../components/PostCard.jsx";
 import { joinCommunity, NOT_LOGGED_IN } from "../api/community.js";
 import { useJoinedCommunities } from "../joinedCommunities.js";
+import { votePost } from "../api/post.js";
 import "./HomePage.css";
 
 export default function HomePage({ currentUser, onOpenAuth }) {
   const [posts, setPosts] = useState([]); //either contains posts or doenst
   const [loading, setLoading] = useState(true); //start in waiting state
   const [error, setError] = useState(false); //start with no error
+  const [sortBy, setSortBy] = useState("Hot"); // 'Hot', 'New' or 'Top'
   const { isJoined, reloadJoined } = useJoinedCommunities(); // shared list of joined communities
 
   // runs once when the page opens
@@ -32,27 +34,50 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     loadFeed();
   }, []); //run once when the page opens
 
-  const handleVote = async (postId, value) => {
-    const res = await fetch(`/api/posts/${postId}/vote`, {
-      method: value === 0 ? "DELETE" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: value === 0 ? undefined : JSON.stringify({ value }),
-    });
-
-    if (res.status === 401) {
-      onOpenAuth("login");
-      return;
-    }
-    if (!res.ok) return;
-
-    // update only the voted post: new vote + new score
-    setPosts(
-      posts.map((p) => {
+  // copies the changes into one post of the feed
+  const updatePost = (postId, changes) => {
+    setPosts((current) =>
+      current.map((p) => {
         if (p.post_id !== postId) return p;
-        const oldVote = p.user_vote ?? 0;
-        return { ...p, user_vote: value, score: p.score - oldVote + value };
+        return { ...p, ...changes };
       }),
     );
+  };
+
+  // the newest vote request of each post: { postId: requestNumber }
+  // so an older answer from the backend doesn't overwrite a newer click
+  const voteRequests = useRef({});
+
+  const handleVote = async (postId, value) => {
+    const oldPost = posts.find((p) => p.post_id === postId);
+    const oldVote = oldPost.user_vote ?? 0;
+
+    let requestNumber = 1;
+    if (voteRequests.current[postId]) {
+      requestNumber = voteRequests.current[postId] + 1;
+    }
+    voteRequests.current[postId] = requestNumber;
+
+    // change the arrows and the score right away, the backend checks it after
+    updatePost(postId, { user_vote: value, score: oldPost.score - oldVote + value });
+
+    try {
+      const result = await votePost(postId, value);
+      // a newer click is on its way: its answer will be the right one
+      if (voteRequests.current[postId] !== requestNumber) return;
+      // show the backend's numbers (someone else may have voted meanwhile)
+      updatePost(postId, { user_vote: result.user_vote, score: result.score });
+    } catch (err) {
+      if (voteRequests.current[postId] === requestNumber) {
+        // the vote didn't go through: put the post back how it was
+        updatePost(postId, { user_vote: oldPost.user_vote, score: oldPost.score });
+      }
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth("login");
+        return;
+      }
+      console.error(err);
+    }
   };
 
   const handleJoin = async (communityId) => {
@@ -68,6 +93,17 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     }
   };
 
+  // Hot keeps the feed's recommended order, New and Top re-order the loaded posts
+  let sortedPosts = posts;
+  if (sortBy === "New") {
+    sortedPosts = [...posts].sort(
+      (a, b) => new Date(b.date_of_publish) - new Date(a.date_of_publish),
+    );
+  }
+  if (sortBy === "Top") {
+    sortedPosts = [...posts].sort((a, b) => b.score - a.score);
+  }
+
   return (
     <div className="home">
       <div className="home-left">
@@ -79,13 +115,13 @@ export default function HomePage({ currentUser, onOpenAuth }) {
       </div>
       <main className="home-center">
         <div className="home-feed">
-          <SortTabs />
+          <SortTabs selected={sortBy} onSelect={setSortBy} />
 
           {loading && <p>Loading…</p>}
           {error && <p>Couldn't load the feed.</p>}
           {!loading && !error && posts.length === 0 && <p>No posts yet.</p>}
 
-          {posts.map((p) => (
+          {sortedPosts.map((p) => (
             <PostCard
               key={p.post_id}
               post={p}
