@@ -86,6 +86,7 @@ const searchPosts = async (query, userId, limit, offset) => {
     // <=> is cosine distance.
     const { rows } = await pool.query(
         `SELECT posts.post_id, posts.title, LEFT(posts.body, 200) AS snippet,
+                CHAR_LENGTH(TRIM(COALESCE(posts.body, '')))::int AS body_length,
                 communities.name AS community, users.username AS author,
                 posts.upvotes - posts.downvotes AS score, posts.comment_count, posts.date_of_publish
          FROM posts

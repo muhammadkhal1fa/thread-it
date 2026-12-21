@@ -13,6 +13,7 @@ import CreateCommunityPage from './pages/CreateCommunityPage.jsx'
 import ChatPage from './pages/ChatPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import PostDetailPage from './pages/PostDetailPage.jsx'
+import CipherWidget from './assistant/components/CipherWidget.jsx'
 import { logout } from './api/auth.js'
 import { fetchJoinedCommunities } from './api/community.js'
 import { JoinedCommunitiesContext } from './joinedCommunities.js'
@@ -182,7 +183,15 @@ export default function App() {
             />
           }
         />
-        <Route path="/mod/analytics/*" element={<ModAnalyticsPage onBackHome={() => navigate('/')} />} />
+        <Route
+          path="/mod/analytics/*"
+          element={
+            <ModAnalyticsPage
+              onBackHome={() => navigate('/')}
+              onAuthenticated={(user) => setCurrentUser(user)}
+            />
+          }
+        />
         <Route path="/communities/new" element={<CreateCommunityPage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
         {/* the ? makes :chatId optional, so /chat and /chat/4 both open the chat page */}
         <Route path="/chat/:chatId?" element={<ChatPage currentUser={currentUser} onOpenAuth={setAuthMode} />} />
@@ -202,6 +211,7 @@ export default function App() {
           }}
         />
       )}
+      <CipherWidget currentUser={currentUser} />
     </JoinedCommunitiesContext.Provider>
   )
 }

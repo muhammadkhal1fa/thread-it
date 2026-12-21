@@ -32,7 +32,7 @@ function countInclusiveDays(startIso, endIso) {
   return Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1
 }
 
-export default function ModAnalyticsPage({ onBackHome }) {
+export default function ModAnalyticsPage({ onBackHome, onAuthenticated }) {
   const initialEnd = useMemo(() => getTodayUtcIso(), [])
   const initialStart = useMemo(() => shiftIsoDays(initialEnd, -29), [initialEnd])
 
@@ -66,16 +66,26 @@ export default function ModAnalyticsPage({ onBackHome }) {
     try {
       const result = await fetchModeratedCommunities()
       const list = result?.communities || []
-      setModeratorUser(result?.user || null)
+      const user = result?.user || null
+      const adminMode = user?.role === 'admin'
+      setModeratorUser(user)
       setCommunities(list)
       setAuthRequired(false)
       setError('')
-      if (list.length > 0) {
+      if (adminMode) {
+        setSelectedCommunityId((prev) =>
+          prev === 'all' || list.some((c) => String(c.communityId) === String(prev))
+            ? prev
+            : 'all',
+        )
+      } else if (list.length > 0) {
         setSelectedCommunityId((prev) =>
           list.some((c) => String(c.communityId) === String(prev))
             ? prev
             : String(list[0].communityId),
         )
+      } else {
+        setSelectedCommunityId('')
       }
     } catch (err) {
       if (err.status === 401) {
@@ -94,16 +104,26 @@ export default function ModAnalyticsPage({ onBackHome }) {
       .then((result) => {
         if (!active) return
         const list = result?.communities || []
-        setModeratorUser(result?.user || null)
+        const user = result?.user || null
+        const adminMode = user?.role === 'admin'
+        setModeratorUser(user)
         setCommunities(list)
         setAuthRequired(false)
         setError('')
-        if (list.length > 0) {
+        if (adminMode) {
+          setSelectedCommunityId((prev) =>
+            prev === 'all' || list.some((c) => String(c.communityId) === String(prev))
+              ? prev
+              : 'all',
+          )
+        } else if (list.length > 0) {
           setSelectedCommunityId((prev) =>
             list.some((c) => String(c.communityId) === String(prev))
               ? prev
               : String(list[0].communityId),
           )
+        } else {
+          setSelectedCommunityId('')
         }
       })
       .catch((err) => {
@@ -190,7 +210,10 @@ export default function ModAnalyticsPage({ onBackHome }) {
     setLoginError('')
     setLoggingIn(true)
     try {
-      await loginModerator({ email: loginEmail, password: loginPassword })
+      const res = await loginModerator({ email: loginEmail, password: loginPassword })
+      if (res?.user && onAuthenticated) {
+        onAuthenticated(res.user)
+      }
       setLoginPassword('')
       await loadCommunities()
     } catch (err) {
@@ -200,9 +223,15 @@ export default function ModAnalyticsPage({ onBackHome }) {
     }
   }
 
-  const selectedCommunity = communities.find(
-    (c) => String(c.communityId) === String(selectedCommunityId),
-  )
+  const isPlatformAdmin = moderatorUser?.role === 'admin'
+  const isAllCommunities = isPlatformAdmin && selectedCommunityId === 'all'
+  const hasScopeAvailable = isPlatformAdmin || communities.length > 0
+
+  const selectedCommunity = isAllCommunities
+    ? null
+    : communities.find(
+        (c) => String(c.communityId) === String(selectedCommunityId),
+      )
 
   const displayActivity = useMemo(() => {
     const raw = activityData?.activity || []
@@ -238,21 +267,26 @@ export default function ModAnalyticsPage({ onBackHome }) {
             &larr; Feed
           </button>
 
-          <span className="mod-shield-badge">
+          <span className={isPlatformAdmin ? 'mod-shield-badge admin' : 'mod-shield-badge'}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
             </svg>
-            Mod Insights
+            {isPlatformAdmin ? 'Admin Console' : 'Mod Insights'}
           </span>
 
-          {communities.length > 0 && (
+          {hasScopeAvailable && (
             <div className="mod-community-picker">
-              <span className="mod-community-t">t</span>
+              <span className={isAllCommunities ? 'mod-community-t all' : 'mod-community-t'}>
+                {isAllCommunities ? '*' : 't'}
+              </span>
               <select
                 aria-label="Select moderated community"
                 value={selectedCommunityId}
                 onChange={(e) => setSelectedCommunityId(e.target.value)}
               >
+                {isPlatformAdmin && (
+                  <option value="all">All Communities (Platform-wide)</option>
+                )}
                 {communities.map((c) => (
                   <option key={c.communityId} value={String(c.communityId)}>
                     t/{c.name}
@@ -262,8 +296,12 @@ export default function ModAnalyticsPage({ onBackHome }) {
             </div>
           )}
 
-          {selectedCommunity && (
-            <span className="mod-vis-pill">{selectedCommunity.visibility}</span>
+          {isAllCommunities ? (
+            <span className="mod-vis-pill">All {communities.length} communities</span>
+          ) : (
+            selectedCommunity && (
+              <span className="mod-vis-pill">{selectedCommunity.visibility}</span>
+            )
           )}
 
           {moderatorUser && (
@@ -272,7 +310,7 @@ export default function ModAnalyticsPage({ onBackHome }) {
             </span>
           )}
 
-          {!authRequired && communities.length > 0 && (
+          {!authRequired && hasScopeAvailable && (
             <div className="mod-pill-group" role="tablist" aria-label="Moderation sections">
               <button
                 type="button"
@@ -300,7 +338,7 @@ export default function ModAnalyticsPage({ onBackHome }) {
           )}
         </div>
 
-        {!authRequired && communities.length > 0 && activeSection === 'analytics' && (
+        {!authRequired && hasScopeAvailable && activeSection === 'analytics' && (
           <div className="mod-topbar-right">
             <div className="mod-pill-group" role="group" aria-label="Timeframe presets">
               {[
@@ -383,7 +421,7 @@ export default function ModAnalyticsPage({ onBackHome }) {
         </section>
       ) : loadingCommunities ? (
         <section className="mod-card mod-state-card">Loading moderated communities…</section>
-      ) : communities.length === 0 ? (
+      ) : !hasScopeAvailable ? (
         <section className="mod-card mod-state-card">
           <h2>No moderated communities found</h2>
           <p>Your account does not currently moderate any communities.</p>
@@ -393,6 +431,7 @@ export default function ModAnalyticsPage({ onBackHome }) {
           key={selectedCommunityId}
           communityId={selectedCommunityId}
           communityName={selectedCommunity?.name}
+          isAllCommunities={isAllCommunities}
         />
       ) : (
         <>

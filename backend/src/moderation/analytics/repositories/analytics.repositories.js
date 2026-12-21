@@ -93,7 +93,7 @@ function createAnalyticsRepository() {
         (
           SELECT COUNT(*)::int
           FROM posts p
-          WHERE p.community_id = $1
+          WHERE ($1::int IS NULL OR p.community_id = $1)
             AND p.is_removed = FALSE
             AND (
               $2::date IS NULL
@@ -109,7 +109,7 @@ function createAnalyticsRepository() {
           FROM comments c
           JOIN posts p
             ON p.post_id = c.post_id
-          WHERE p.community_id = $1
+          WHERE ($1::int IS NULL OR p.community_id = $1)
             AND p.is_removed = FALSE
             AND c.is_deleted = FALSE
             AND c.is_removed = FALSE
@@ -125,7 +125,7 @@ function createAnalyticsRepository() {
         (
           SELECT COALESCE(SUM(p.upvotes), 0)::int
           FROM posts p
-          WHERE p.community_id = $1
+          WHERE ($1::int IS NULL OR p.community_id = $1)
             AND p.is_removed = FALSE
             AND (
               $2::date IS NULL
@@ -139,7 +139,7 @@ function createAnalyticsRepository() {
         (
           SELECT COALESCE(SUM(p.downvotes), 0)::int
           FROM posts p
-          WHERE p.community_id = $1
+          WHERE ($1::int IS NULL OR p.community_id = $1)
             AND p.is_removed = FALSE
             AND (
               $2::date IS NULL
@@ -155,7 +155,7 @@ function createAnalyticsRepository() {
           FROM posts p
           JOIN post_topic_classifications ptc
             ON ptc.post_id = p.post_id
-          WHERE p.community_id = $1
+          WHERE ($1::int IS NULL OR p.community_id = $1)
             AND p.is_removed = FALSE
             AND ptc.classification_status = 'completed'
             AND (
@@ -167,11 +167,10 @@ function createAnalyticsRepository() {
             )
         ) AS "classifiedPosts",
 
-        (
-          SELECT COUNT(*)::int
-          FROM community_members cm
-          WHERE cm.community_id = $1
-        ) AS "totalMembers";
+        CASE
+          WHEN $1::int IS NULL THEN (SELECT COUNT(*)::int FROM users)
+          ELSE (SELECT COUNT(*)::int FROM community_members cm WHERE cm.community_id = $1)
+        END AS "totalMembers";
     `;
 
     const result = await pool.query(query, [
@@ -194,7 +193,7 @@ function createAnalyticsRepository() {
         p.upvotes,
         p.downvotes
       FROM posts p
-      WHERE p.community_id = $1
+      WHERE ($1::int IS NULL OR p.community_id = $1)
         AND p.is_removed = FALSE
         AND p.date_of_publish >= $2::date
         AND p.date_of_publish < ($3::date + INTERVAL '1 day')
@@ -209,7 +208,7 @@ function createAnalyticsRepository() {
       FROM comments c
       JOIN posts p
         ON p.post_id = c.post_id
-      WHERE p.community_id = $1
+      WHERE ($1::int IS NULL OR p.community_id = $1)
         AND p.is_removed = FALSE
         AND c.is_deleted = FALSE
         AND c.is_removed = FALSE
@@ -242,7 +241,7 @@ function createAnalyticsRepository() {
         ON ptc.post_id = pt.post_id
       JOIN topics t
         ON t.topic_id = pt.topic_id
-      WHERE p.community_id = $1
+      WHERE ($1::int IS NULL OR p.community_id = $1)
         AND p.is_removed = FALSE
         AND ptc.classification_status = 'completed'
         AND t.is_active = TRUE

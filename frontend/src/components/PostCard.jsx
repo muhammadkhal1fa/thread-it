@@ -11,6 +11,15 @@ import {
 
 import MediaGallery from "./MediaGallery.jsx";
 import CommunityIcon from "./CommunityIcon.jsx";
+import {
+  PostSummaryDrawer,
+  SummarizeButton,
+} from "../assistant/components/PostSummaryBox.jsx";
+import {
+  canSummarizePost,
+  MIN_SUMMARY_BODY_CHARS,
+  usePostSummary,
+} from "../assistant/hooks/usePostSummary.js";
 
 import "./PostCard.css";
 
@@ -34,6 +43,9 @@ export default function PostCard({
   // the ... menu with Edit / Delete (author) or Report (non-author)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuRef = useRef(null)
+  const summary = usePostSummary(post.post_id)
+  const summarizable = canSummarizePost(post)
+  const summarizeDisabledReason = `Post must be at least ${MIN_SUMMARY_BODY_CHARS} characters to summarize`
 
   // while the menu is open, close it when the user clicks anywhere outside it or presses Escape
   useEffect(() => {
@@ -118,7 +130,7 @@ export default function PostCard({
   // clicking anywhere on the card opens the post, like reddit
   // but not when the click was on a link / button / video, or the user was selecting text
   const openPost = (event) => {
-    if (event.target.closest('a, button, video, .optionsWrap, .optionsMenu')) return
+    if (event.target.closest('a, button, video, .optionsWrap, .optionsMenu, .post-summary-btn-wrap, .post-summary-drawer')) return
     if (window.getSelection().toString() !== '') return
     navigate(postUrl)
   }
@@ -281,7 +293,24 @@ export default function PostCard({
           </span>
           <span className="sharetxt">{copied ? "Copied!" : "Share"}</span>
         </button>
+
+        <SummarizeButton
+          open={summary.open}
+          loading={summary.loading}
+          disabled={!summarizable}
+          disabledReason={summarizeDisabledReason}
+          onClick={summary.toggle}
+        />
       </div>
+
+      <PostSummaryDrawer
+        open={summarizable && summary.open}
+        loading={summary.loading}
+        data={summary.data}
+        error={summary.error}
+        onClose={summary.close}
+        onRetry={summary.retry}
+      />
     </article>
   );
 }

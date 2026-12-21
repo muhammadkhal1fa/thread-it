@@ -50,6 +50,15 @@
   font-weight: 800;
 }
 
+.mod-shield-badge.admin {
+  background: #1a1a1b;
+  color: #ffffff;
+}
+
+.mod-shield-badge.admin svg {
+  color: #ff4500;
+}
+
 .mod-community-picker {
   display: inline-flex;
   align-items: center;
@@ -70,6 +79,11 @@
   color: var(--white);
   font-size: 12px;
   font-weight: 800;
+}
+
+.mod-community-t.all {
+  background: #1a1a1b;
+  color: #ff4500;
 }
 
 .mod-community-picker select {

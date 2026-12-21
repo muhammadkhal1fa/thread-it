@@ -1,5 +1,6 @@
 const express = require("express");
 const requireAuth = require("../../../auth/requireAuth");
+const { requireAdmin } = require("../../../auth/requireAdmin");
 const { requireCommunityModerator } = require("../../requireCommunityModerator");
 
 function createReportsRoutes(reportsController) {
@@ -12,6 +13,9 @@ function createReportsRoutes(reportsController) {
   router.post("/comments", requireAuth, reportsController.submitCommentReport);
   router.post("/posts", requireAuth, reportsController.submitPostReport);
   router.get("/my", requireAuth, reportsController.getMyReports);
+
+  // Platform admin-only cross-community reports endpoint
+  router.get("/all", requireAdmin, reportsController.getAllReports);
 
   // Community-scoped moderator endpoints
   router.get(

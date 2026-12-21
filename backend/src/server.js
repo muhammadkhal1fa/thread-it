@@ -24,6 +24,10 @@ const createReportsRepository = require("./moderation/reports/repositories/repor
 const createReportsService = require("./moderation/reports/services/reports.service");
 const createReportsController = require("./moderation/reports/controllers/reports.controller");
 const createReportsRoutes = require("./moderation/reports/routes/reports.route");
+const createAssistantRepository = require("./assistant/repositories/assistant.repository");
+const createAssistantService = require("./assistant/services/assistant.service");
+const createAssistantController = require("./assistant/controllers/assistant.controller");
+const createAssistantRoutes = require("./assistant/routes/assistant.route");
 
 if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET must be set in the project root .env file");
@@ -89,6 +93,13 @@ const reportsService = createReportsService(reportsRepository);
 const reportsController = createReportsController(reportsService);
 const reportsRoutes = createReportsRoutes(reportsController);
 app.use("/moderation/reports", reportsRoutes);
+
+// Initialize Cipher assistant & AI post summarizer module
+const assistantRepository = createAssistantRepository();
+const assistantService = createAssistantService(assistantRepository);
+const assistantController = createAssistantController(assistantService);
+const assistantRoutes = createAssistantRoutes(assistantController);
+app.use("/assistant", assistantRoutes);
 
 app.use((err, req, res, next) => {
   const message = err?.message || "Internal server error";

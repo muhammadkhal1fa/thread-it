@@ -1,9 +1,22 @@
 import { Link } from 'react-router'
 import { countLabel, scoreToShow, timeAgo } from '../utils/format.js'
+import {
+  PostSummaryDrawer,
+  SummarizeButton,
+} from '../assistant/components/PostSummaryBox.jsx'
+import {
+  canSummarizePost,
+  MIN_SUMMARY_BODY_CHARS,
+  usePostSummary,
+} from '../assistant/hooks/usePostSummary.js'
 import './CompactPostCard.css'
 
 // this component is the compacted post view that appears when you search for a post
 export default function CompactPostCard({ post, highlight }) {
+  const summary = usePostSummary(post.post_id)
+  const summarizable = canSummarizePost(post)
+  const summarizeDisabledReason = `Post must be at least ${MIN_SUMMARY_BODY_CHARS} characters to summarize`
+
   // posts without a community were posted on the author's profile
   let placeName = 'u/' + post.author
   let placeHref = '/u/' + encodeURIComponent(post.author)
@@ -30,24 +43,44 @@ export default function CompactPostCard({ post, highlight }) {
 
   return (
     <article className="compact-post">
-      <div className="compact-post-main">
-        <div className="compact-post-meta">
-          <span className="compact-post-icon">{placeName[2]}</span>
-          <Link className="compact-post-place" to={placeHref}>{placeName}</Link>
-          <span>·</span>
-          <span>{timeAgo(post.date_of_publish)}</span>
+      <div className="compact-post-row">
+        <div className="compact-post-main">
+          <div className="compact-post-meta">
+            <span className="compact-post-icon">{placeName[2]}</span>
+            <Link className="compact-post-place" to={placeHref}>{placeName}</Link>
+            <span>·</span>
+            <span>{timeAgo(post.date_of_publish)}</span>
+          </div>
+
+          <Link className="compact-post-title" to={'/post/' + post.post_id}>
+            {highlightWords(post.title, highlight)}
+          </Link>
+
+          <div className="compact-post-stats">
+            <span>{countLabel(scoreToShow(post.score), 'vote', 'votes')} · {countLabel(post.comment_count, 'comment', 'comments')}</span>
+            <SummarizeButton
+              compact
+              open={summary.open}
+              loading={summary.loading}
+              disabled={!summarizable}
+              disabledReason={summarizeDisabledReason}
+              onClick={summary.toggle}
+            />
+          </div>
         </div>
 
-        <Link className="compact-post-title" to={'/post/' + post.post_id}>
-          {highlightWords(post.title, highlight)}
-        </Link>
-
-        <div className="compact-post-stats">
-          {countLabel(scoreToShow(post.score), 'vote', 'votes')} · {countLabel(post.comment_count, 'comment', 'comments')}
-        </div>
+        {thumbnail}
       </div>
 
-      {thumbnail}
+      <PostSummaryDrawer
+        compact
+        open={summarizable && summary.open}
+        loading={summary.loading}
+        data={summary.data}
+        error={summary.error}
+        onClose={summary.close}
+        onRetry={summary.retry}
+      />
     </article>
   )
 }

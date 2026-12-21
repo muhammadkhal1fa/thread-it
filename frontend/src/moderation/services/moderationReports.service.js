@@ -50,6 +50,21 @@ export function submitPostReport({ postId, reason }) {
   })
 }
 
+export function fetchAllReports({
+  targetType = 'all',
+  status = 'open',
+  limit = 25,
+  offset = 0,
+} = {}) {
+  const params = new URLSearchParams({
+    targetType,
+    status,
+    limit: String(limit),
+    offset: String(offset),
+  })
+  return requestJson(`${BASE_URL}/all?${params.toString()}`)
+}
+
 export function fetchCommunityReports(
   communityId,
   { targetType = 'all', status = 'open', limit = 25, offset = 0 } = {},

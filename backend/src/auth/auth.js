@@ -5,7 +5,7 @@ const db = require('../config/db');
 const router = express.Router();
 
 // The user columns that are safe to send to the client.
-const USER_FIELDS = 'user_id, email, username, displayname, dob';
+const USER_FIELDS = 'user_id, email, username, displayname, dob, role';
 
 // Logs the user in: swaps in a fresh session ID (so an old one can't be reused) and stores the userId in it
 async function startSession(req, userId) {
@@ -34,10 +34,17 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// POST /auth/login  { email, password }
+// POST /auth/login  { email, username?, password }
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
-  const { rows } = await db.query(`SELECT ${USER_FIELDS}, password_hash FROM users WHERE email = $1`, [email]); //for security
+  const { email, username, password } = req.body;
+  const identifier = String(email || username || '').trim();
+  const { rows } = await db.query(
+    `SELECT ${USER_FIELDS}, password_hash
+     FROM users
+     WHERE LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1)
+     LIMIT 1`,
+    [identifier],
+  ); //for security
 
   const row = rows[0];
   const passwordOk = row && (await bcrypt.compare(password || '', row.password_hash));
