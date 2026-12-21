@@ -3,6 +3,7 @@ const communityService = require("../communities/community.service");
 const postStorage = require("./post.storage");
 
 const MAX_TAG_MASK = 0b111;
+const MAX_POST_MEDIA = 10;
 
 const isValidTagMask = (tag) =>
   Number.isInteger(tag) && tag >= 0 && tag <= MAX_TAG_MASK;
@@ -10,7 +11,7 @@ const isValidTagMask = (tag) =>
 const create = async (req, res) => {
   try {
     //destucturing to read data sent
-    const { title, body, flair, tag, image, video } = req.body;
+    const { title, body, flair, tag, media } = req.body;
     const communityId = Number(req.body.communityId);
 
     //check the community id is a number
@@ -42,6 +43,17 @@ const create = async (req, res) => {
         .status(400)
         .json({ error: "Tag must be an integer bit mask from 0 to 7" });
     }
+    if (media && media.length > MAX_POST_MEDIA) {
+      return res.status(400).json({ error: `A post can have at most ${MAX_POST_MEDIA} media items` });
+    }
+
+    const normalizedMedia = [];
+    for (const item of media || []) {
+      if (!item || (item.kind !== "image" && item.kind !== "video") || typeof item.url !== "string" || !item.url.trim()) {
+        return res.status(400).json({error: 'Each media item needs a kind of "image" or "video" and a URL',});
+      }
+      normalizedMedia.push({ kind: item.kind, url: item.url.trim() });
+    }
 
     // check the community exists
     const community = await communityService.getCommunityById(communityId);
@@ -68,8 +80,7 @@ const create = async (req, res) => {
       body,
       flair,
       tag,
-      image,
-      video,
+      media: normalizedMedia,
     });
 
     // send back the new post

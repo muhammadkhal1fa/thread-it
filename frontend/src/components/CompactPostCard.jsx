@@ -12,12 +12,18 @@ export default function CompactPostCard({ post, highlight }) {
     placeHref = '/t/' + encodeURIComponent(post.community)
   }
 
-  // thumbnail only appears on posts that have images (duh)
+  // thumbnail only appears on posts that have images (duh), it shows the first one
+  // (search results don't send media, so they never get one)
+  let firstImage = null
+  if (post.media) {
+    firstImage = post.media.find((item) => item.kind === 'image')
+  }
+
   let thumbnail = null
-  if (post.image) {
+  if (firstImage) {
     thumbnail = (
       <Link to={'/post/' + post.post_id}>
-        <img className="compact-post-thumb" src={post.image} alt="" />
+        <img className="compact-post-thumb" src={firstImage.url} alt="" />
       </Link>
     )
   }

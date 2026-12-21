@@ -414,6 +414,9 @@ const removeModerator = async (req, res) => {
     if (!Number.isInteger(userId)) {
       return res.status(400).json({ error: 'Invalid user ID' });
     }
+    if (userId === community.creator_id) {
+      return res.status(400).json({ error: 'The community owner cannot be removed as a moderator' });
+    }
     const updated = await communityService.setMemberRole(userId, community.community_id, 'member');
     if (!updated) {
       return res.status(404).json({ error: 'That user is not a member of this community' });

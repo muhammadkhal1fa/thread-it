@@ -9,19 +9,30 @@ import {
   DotsIcon,
 } from "./postCardIcons.jsx";
 
+import MediaGallery from "./MediaGallery.jsx";
+
 import "./PostCard.css";
 
 // isJoined: the user is already a member of the post's community, so there is no Join button
 // onDelete(postId): called after the author confirms deleting their post from the ... menu
-export default function PostCard({ post, onVote, onJoin, isJoined, onDelete }) {
+// onReport(post): called when a non-author clicks Report from the ... menu
+export default function PostCard({
+  post,
+  onVote,
+  onJoin,
+  isJoined,
+  onDelete,
+  onReport,
+  currentUserId,
+}) {
   const navigate = useNavigate()
   const [copied, setCopied] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  // the ... menu with Edit / Delete, only on the user's own posts (the backend sends can_edit)
+  // the ... menu with Edit / Delete (author) or Report (non-author)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
-  // while the menu is open, close it when the user clicks anywhere outside it
+  // while the menu is open, close it when the user clicks anywhere outside it or presses Escape
   useEffect(() => {
     if (!isMenuOpen) return
 
@@ -31,15 +42,30 @@ export default function PostCard({ post, onVote, onJoin, isJoined, onDelete }) {
       }
     }
 
-    document.addEventListener('mousedown', handleClickOutside)
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsMenuOpen(false)
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleKeyDown)
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
     }
   }, [isMenuOpen])
 
+  const postAuthorId = post.author_id ?? post.author?.user_id
+  const canReport =
+    Boolean(onReport) &&
+    !post.can_edit &&
+    !(currentUserId && postAuthorId && Number(currentUserId) === Number(postAuthorId))
+  const hasMenuActions = Boolean(post.can_edit || canReport)
+
   const toggleMenu = () => {
-    if (post.can_edit) {
-      setIsMenuOpen(!isMenuOpen)
+    if (hasMenuActions) {
+      setIsMenuOpen((prev) => !prev)
     }
   }
 
@@ -66,6 +92,12 @@ export default function PostCard({ post, onVote, onJoin, isJoined, onDelete }) {
   const isNsfw = (post.tag & 4) !== 0 // bit 4 = NSFW
   const hideSpoiler = isSpoiler && !revealed;
 
+  // the post's images and videos (the backend sends [] when there are none)
+  let media = []
+  if (post.media) {
+    media = post.media
+  }
+
   // clicking the active arrow again removes the vote
   const vote = (value) =>
     onVote?.(post.post_id, userVote === value ? 0 : value);
@@ -83,7 +115,7 @@ export default function PostCard({ post, onVote, onJoin, isJoined, onDelete }) {
   // clicking anywhere on the card opens the post, like reddit
   // but not when the click was on a link / button / video, or the user was selecting text
   const openPost = (event) => {
-    if (event.target.closest('a, button, video, .optionsMenu')) return
+    if (event.target.closest('a, button, video, .optionsWrap, .optionsMenu')) return
     if (window.getSelection().toString() !== '') return
     navigate(postUrl)
   }
@@ -117,13 +149,41 @@ export default function PostCard({ post, onVote, onJoin, isJoined, onDelete }) {
             </button>
           )}
           <div className="optionsWrap" ref={menuRef}>
-            <button type="button" className="options" aria-label="More options" onClick={toggleMenu}>
+            <button
+              type="button"
+              className="options"
+              aria-label="More options"
+              aria-haspopup="menu"
+              aria-expanded={isMenuOpen}
+              onClick={toggleMenu}
+            >
               <DotsIcon />
             </button>
             {isMenuOpen && (
-              <div className="optionsMenu">
-                <button type="button" onClick={editPost}>Edit</button>
-                <button type="button" onClick={deletePost}>Delete</button>
+              <div className="optionsMenu" role="menu">
+                {post.can_edit && (
+                  <>
+                    <button type="button" role="menuitem" onClick={editPost}>Edit</button>
+                    <button type="button" role="menuitem" onClick={deletePost}>Delete</button>
+                  </>
+                )}
+                {canReport && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="report"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      onReport(post);
+                    }}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                      <line x1="4" y1="22" x2="4" y2="15" />
+                    </svg>
+                    <span>Report</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -149,30 +209,15 @@ export default function PostCard({ post, onVote, onJoin, isJoined, onDelete }) {
 
       <div className="content">
         {/* text preview only for posts without media */}
-        {post.body && !post.image && !post.video && (
+        {post.body && media.length === 0 && (
           <p className={hideSpoiler ? "body blurred" : "body"} dir="auto">
             {post.body}
           </p>
         )}
 
-        {post.image && (
-          <div className={hideSpoiler ? "image blurred" : "image"}>
-            <div
-              className="backdrop"
-              style={{ backgroundImage: `url(${post.image})` }}
-              aria-hidden="true"
-            />
-            <img src={post.image} alt={post.title} loading="lazy" />
-          </div>
-        )}
+        <MediaGallery media={media} blurred={hideSpoiler} alt={post.title} />
 
-        {post.video && !post.image && (
-          <div className={hideSpoiler ? "image blurred" : "image"}>
-            <video src={post.video} controls preload="metadata" />
-          </div>
-        )}
-
-        {hideSpoiler && (post.body || post.image || post.video) && (
+        {hideSpoiler && (post.body || media.length > 0) && (
           <button
             type="button"
             className="revealBtn"

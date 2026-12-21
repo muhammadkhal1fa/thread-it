@@ -88,8 +88,6 @@ CREATE TABLE posts (
     tag SMALLINT NOT NULL DEFAULT 0
         CONSTRAINT posts_tag_mask_check CHECK (tag >= 0 AND tag <= 7),
     body TEXT,
-    image TEXT,
-    video TEXT,
     upvotes INT NOT NULL DEFAULT 0,
     downvotes INT NOT NULL DEFAULT 0,
     is_removed BOOLEAN NOT NULL DEFAULT FALSE,
@@ -98,6 +96,15 @@ CREATE TABLE posts (
     last_comment_id INT NOT NULL DEFAULT 0,
     comment_count INT NOT NULL DEFAULT 0,
     thread_count INT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE post_media (
+    media_id SERIAL PRIMARY KEY,
+    post_id INT NOT NULL REFERENCES posts(post_id) ON DELETE CASCADE,
+    kind VARCHAR(5) NOT NULL CHECK (kind IN ('image', 'video')),
+    url TEXT NOT NULL,
+    position INT NOT NULL,
+    UNIQUE (post_id, position)
 );
 
 CREATE TABLE comments (

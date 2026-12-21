@@ -4,9 +4,11 @@ import LoginPanel from '../components/LoginPanel.jsx'
 import LeftNav from '../components/LeftNav.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import CommentTree, { CommentBox } from '../components/CommentTree.jsx'
-import { UpArrow, DownArrow, CommentIcon, ShareIcon } from '../components/postCardIcons.jsx'
+import MediaGallery from '../components/MediaGallery.jsx'
+import ReportCommentModal from '../moderation/components/ReportCommentModal.jsx'
+import { UpArrow, DownArrow, CommentIcon, ShareIcon, DotsIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
-import { createComment, deletePost, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
+import { createComment, deleteComment, deletePost, editComment, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
 import { formatCount, timeAgo } from '../utils/format.js'
 import '../components/PostCard.css' // the vote / comment / share pills and the media look the same as in the feed
 import './PostDetailPage.css'
@@ -105,10 +107,38 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const [comments, setComments] = useState([])
   const [commentSort, setCommentSort] = useState('old')
   const [commentsError, setCommentsError] = useState('')
+  // the backend says if the user moderates this community (then they can delete any comment)
+  const [canModerate, setCanModerate] = useState(false)
 
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [reportingTarget, setReportingTarget] = useState(null)
+  const [isPostMenuOpen, setIsPostMenuOpen] = useState(false)
+  const postMenuRef = useRef(null)
+
+  useEffect(() => {
+    if (!isPostMenuOpen) return
+
+    const handleClickOutside = (event) => {
+      if (postMenuRef.current && !postMenuRef.current.contains(event.target)) {
+        setIsPostMenuOpen(false)
+      }
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsPostMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isPostMenuOpen])
 
   // editing / deleting your own post (only the body can change, the backend keeps the title)
   const [isEditing, setIsEditing] = useState(openEditor)
@@ -182,6 +212,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
         const data = await fetchComments(postId, commentSort)
         if (cancelled) return
         setComments(data.comments)
+        setCanModerate(data.can_moderate)
         setCommentsError('')
       } catch (err) {
         if (cancelled) return
@@ -373,6 +404,50 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
     }
   }
 
+  // saves the new text of your own comment, returns true when it worked
+  const handleEditComment = async (commentId, text) => {
+    try {
+      // the backend sends back { body, updated_at }
+      const updated = await editComment(post.post_id, commentId, text)
+      setComments((current) => updateInTree(current, commentId, { body: updated.body, updated_at: updated.updated_at }))
+      setActionError('')
+      return true
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setActionError(err.message)
+      }
+      return false
+    }
+  }
+
+  // deletes a comment (yours, or anyone's if you moderate), the user already confirmed
+  const handleDeleteComment = async (commentId) => {
+    try {
+      await deleteComment(post.post_id, commentId)
+      // the backend lowers comment_count by 1 too, so this matches it
+      setPost((current) => ({ ...current, comment_count: current.comment_count - 1 }))
+      setActionError('')
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setActionError(err.message)
+      }
+      return
+    }
+
+    // load the comments again: the backend decides what stays
+    // (a deleted comment with replies stays as [deleted by user], without replies it is gone)
+    try {
+      const data = await fetchComments(post.post_id, commentSort)
+      setComments(data.comments)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.origin + '/post/' + post.post_id)
@@ -418,13 +493,17 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   if (post.user_vote === 1) voteClass = 'upvoted'
   if (post.user_vote === -1) voteClass = 'downvoted'
 
+  // the post's images and videos (the backend sends [] when there are none)
+  let media = []
+  if (post.media) {
+    media = post.media
+  }
+
   // only the author can edit, even if the page was opened with { edit: true }
   const showEditor = isEditing && post.can_edit
 
-  let mediaClass = 'image'
   let textClass = 'post-detail-text'
   if (hideSpoiler) {
-    mediaClass = 'image blurred'
     textClass = 'post-detail-text blurred'
   }
 
@@ -452,6 +531,45 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                   u/{post.author.username}
                 </Link>
               </div>
+
+              {!post.can_edit && (!currentUser || Number(currentUser.user_id) !== Number(post.author?.user_id)) && (
+                <div className="post-detail-more-wrapper" ref={postMenuRef}>
+                  <button
+                    type="button"
+                    className={isPostMenuOpen ? 'post-detail-more open' : 'post-detail-more'}
+                    aria-label="More post options"
+                    aria-haspopup="menu"
+                    aria-expanded={isPostMenuOpen}
+                    onClick={() => setIsPostMenuOpen((prev) => !prev)}
+                  >
+                    <DotsIcon />
+                  </button>
+
+                  {isPostMenuOpen && (
+                    <div className="post-detail-more-menu" role="menu">
+                      <button
+                        type="button"
+                        className="post-detail-more-item report"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsPostMenuOpen(false)
+                          if (!currentUser) {
+                            onOpenAuth('login')
+                            return
+                          }
+                          setReportingTarget({ type: 'post', post })
+                        }}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                          <line x1="4" y1="22" x2="4" y2="15" />
+                        </svg>
+                        <span>Report</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <h1 className="post-detail-title" dir="auto">{post.title}</h1>
@@ -466,18 +584,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
             )}
 
             <div className="content">
-              {post.image && (
-                <div className={mediaClass}>
-                  <div className="backdrop" style={{ backgroundImage: `url(${post.image})` }} />
-                  <img src={post.image} alt={post.title} />
-                </div>
-              )}
-
-              {post.video && (
-                <div className={mediaClass}>
-                  <video src={post.video} controls preload="metadata" />
-                </div>
-              )}
+              <MediaGallery media={media} blurred={hideSpoiler} alt={post.title} />
 
               {/* the full text, not cut after 3 lines like in the feed */}
               {!showEditor && post.body && <p className={textClass} dir="auto">{post.body}</p>}
@@ -518,7 +625,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                 </div>
               )}
 
-              {hideSpoiler && (post.body || post.image || post.video) && (
+              {hideSpoiler && (post.body || media.length > 0) && (
                 <button type="button" className="revealBtn" onClick={() => setRevealed(true)}>
                   View spoiler
                 </button>
@@ -591,12 +698,37 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
               <p className="post-detail-message">No comments yet. Be the first to comment!</p>
             )}
 
-            <CommentTree comments={comments} onReply={handleAddComment} onVote={handleCommentVote} />
+            <CommentTree
+              comments={comments}
+              onReply={handleAddComment}
+              onVote={handleCommentVote}
+              onEdit={handleEditComment}
+              onDelete={handleDeleteComment}
+              canModerate={canModerate}
+              onReport={(comment) => {
+                if (!currentUser) {
+                  onOpenAuth('login')
+                  return
+                }
+                setReportingTarget({ type: 'comment', comment })
+              }}
+            />
           </section>
         </div>
 
         {community && <CommunitySidebar community={community} />}
       </main>
+
+      {reportingTarget && (
+        <ReportCommentModal
+          targetType={reportingTarget.type}
+          postId={post.post_id}
+          comment={reportingTarget.comment || null}
+          post={reportingTarget.post || null}
+          onClose={() => setReportingTarget(null)}
+          onAuthRequired={onOpenAuth}
+        />
+      )}
     </div>
   )
 }

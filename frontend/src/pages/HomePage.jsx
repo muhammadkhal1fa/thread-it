@@ -4,6 +4,7 @@ import LeftNav from "../components/LeftNav.jsx";
 import SortTabs from "../components/SortTabs.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import PostCard from "../components/PostCard.jsx";
+import ReportCommentModal from "../moderation/components/ReportCommentModal.jsx";
 import { joinCommunity, NOT_LOGGED_IN } from "../api/community.js";
 import { useJoinedCommunities } from "../joinedCommunities.js";
 import { deletePost, votePost } from "../api/post.js";
@@ -15,6 +16,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
   const [error, setError] = useState(false); //start with no error
   const [sortBy, setSortBy] = useState("Hot"); // 'Hot', 'New' or 'Top'
   const { isJoined, reloadJoined } = useJoinedCommunities(); // shared list of joined communities
+  const [reportingPost, setReportingPost] = useState(null);
 
   // runs once when the page opens
   useEffect(() => {
@@ -139,15 +141,33 @@ export default function HomePage({ currentUser, onOpenAuth }) {
             <PostCard
               key={p.post_id}
               post={p}
+              currentUserId={currentUser?.user_id}
               onVote={handleVote}
               onJoin={handleJoin}
               onDelete={handleDelete}
               isJoined={isJoined(p.community.community_id)}
+              onReport={(targetPost) => {
+                if (!currentUser) {
+                  onOpenAuth("login");
+                  return;
+                }
+                setReportingPost(targetPost);
+              }}
             />
           ))}
         </div>
         <Sidebar />
       </main>
+
+      {reportingPost && (
+        <ReportCommentModal
+          targetType="post"
+          postId={reportingPost.post_id}
+          post={reportingPost}
+          onClose={() => setReportingPost(null)}
+          onAuthRequired={onOpenAuth}
+        />
+      )}
     </div>
   );
 }

@@ -28,10 +28,10 @@ const createCommunity = async ({
     );
     const community = communityRes.rows[0];
 
-    // Automatically add the creator as a member of the new community
+    // Automatically add the creator as a moderator of the new community
     await client.query(
-      `INSERT INTO community_members (user_id, community_id)
-       VALUES ($1, $2)`,
+      `INSERT INTO community_members (user_id, community_id, role)
+       VALUES ($1, $2, 'moderator')`,
       [creatorId, community.community_id],
     );
 

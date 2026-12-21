@@ -1,0 +1,343 @@
+.mod-report-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.mod-report-modal {
+  width: 100%;
+  max-width: 520px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.mod-report-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mod-report-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-report-modal-title-wrap h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--black);
+}
+
+.mod-report-flag-badge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 69, 0, 0.14);
+  color: var(--orange);
+}
+
+.mod-report-close-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mod-report-close-btn:hover {
+  background: var(--hover);
+  color: var(--black);
+}
+
+.mod-report-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 18px;
+}
+
+.mod-report-preview {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--orange);
+  border-radius: 10px;
+  background: var(--grey);
+}
+
+.mod-report-preview-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.mod-report-preview-title {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--black);
+  overflow-wrap: anywhere;
+}
+
+.mod-report-preview-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-strong);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mod-report-chips-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mod-report-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--black);
+}
+
+.mod-reg-state {
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.mod-reg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.mod-reg-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--white);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.mod-reg-option:hover {
+  border-color: var(--muted);
+  background: var(--grey);
+}
+
+.mod-reg-option.selected {
+  border-color: var(--orange);
+  background: rgba(255, 69, 0, 0.06);
+}
+
+.mod-reg-option input[type='radio'] {
+  margin-top: 3px;
+  accent-color: var(--orange);
+  flex-shrink: 0;
+}
+
+.mod-reg-option-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mod-reg-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mod-reg-category {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.mod-reg-severity {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--border);
+  background: var(--grey);
+  color: var(--muted);
+}
+
+.mod-reg-severity.low {
+  border-color: rgba(0, 121, 211, 0.35);
+  background: rgba(0, 121, 211, 0.1);
+  color: #0369a1;
+}
+
+.mod-reg-severity.medium {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: rgba(245, 158, 11, 0.12);
+  color: #92400e;
+}
+
+.mod-reg-severity.high,
+.mod-reg-severity.critical {
+  border-color: rgba(255, 69, 0, 0.4);
+  background: rgba(255, 69, 0, 0.12);
+  color: #c2410c;
+}
+
+.mod-reg-option-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--black);
+}
+
+.mod-reg-rule-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.mod-report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mod-report-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.mod-report-field textarea:focus {
+  outline: none;
+  border-color: var(--orange);
+}
+
+.mod-report-char-count {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.mod-report-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 69, 0, 0.1);
+  color: #c2410c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mod-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mod-report-privacy {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mod-report-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-report-action-btns .btn {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.mod-report-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 24px 24px;
+}
+
+.mod-report-success-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(70, 209, 96, 0.18);
+  color: #14532d;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.mod-report-success h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mod-report-success p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.mod-report-success .btn {
+  height: 36px;
+  padding: 0 20px;
+  margin-top: 4px;
+}
