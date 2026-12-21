@@ -57,6 +57,13 @@ export async function fetchJoinedCommunities() {
   return response.json()
 }
 
+// the public communities with the most members: [{ community_id, name, image, member_count }]
+export async function fetchPopularCommunities(limit) {
+  const response = await fetch('/api/communities/popular?limit=' + limit)
+  if (!response.ok) throw new Error('Could not load popular communities')
+  return response.json()
+}
+
 export async function joinCommunity(communityId) {
   const response = await fetch(`/api/communities/${communityId}/join`, {
     method: 'POST',

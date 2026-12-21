@@ -528,8 +528,28 @@ const listJoinedCommunities = async (req, res) => {
   }
 };
 
+// GET /communities/popular?limit=5   public communities with the most members
+const listPopularCommunities = async (req, res) => {
+  try {
+    let limit = 5;
+    if (req.query.limit !== undefined) {
+      limit = Number(req.query.limit);
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 25) {
+      return res.status(400).json({ error: 'Limit must be a whole number from 1 to 25' });
+    }
+
+    const communities = await communityService.listPopularCommunities(limit);
+    return res.status(200).json(communities);
+  } catch (err) {
+    console.error('Error listing popular communities:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 module.exports = {
   create,
+  listPopularCommunities,
   getById,
   update,
   remove,
