@@ -10,16 +10,15 @@ const createPost = async ({
   body,
   flair,
   tag,
-  image,
-  video,
+  media = [],
 }) => {
   const client = await pool.connect(); //use one connection and name it client
   try {
     await client.query("BEGIN");
 
     const result = await client.query(
-      `INSERT INTO posts (community_id, author_id, title, body, flair, tag, image, video)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO posts (community_id, author_id, title, body, flair, tag)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
       [
         communityId,
@@ -28,10 +27,20 @@ const createPost = async ({
         body ?? null,
         flair ?? null,
         tag ?? 0,
-        image ?? null,
-        video ?? null,
       ],
     );
+
+    const post = result.rows[0];
+    const mediaRows = [];
+    for (const [position, item] of media.entries()) {
+      const mediaResult = await client.query(
+        `INSERT INTO post_media (post_id, kind, url, position)
+         VALUES ($1, $2, $3, $4)
+         RETURNING media_id, kind, url, position`,
+        [post.post_id, item.kind, item.url, position],
+      );
+      mediaRows.push(mediaResult.rows[0]);
+    }
 
     await client.query(
       //increment the users number of posts
@@ -40,8 +49,8 @@ const createPost = async ({
     );
     await client.query("COMMIT"); //commit both user update and post cretion
     await redis.invalidatePattern(`community_posts:${communityId}:*`);
-    reccService.embedPost(result.rows[0].post_id); // embed new post
-    return result.rows[0];
+    reccService.embedPost(post.post_id); // embed new post
+    return { ...post, media: mediaRows };
   } catch (err) {
     await client.query("ROLLBACK"); //incase of error rollback
     throw err;
@@ -60,7 +69,43 @@ const getPostById = async (postId) => {
      WHERE p.post_id = $1 AND p.is_removed = FALSE`,
     [postId],
   );
-  return result.rows[0] || null;
+  const post = result.rows[0] || null;
+  if (!post) return null;
+  return (await attachMedia([post]))[0];
+};
+
+const attachMedia = async (posts) => {
+  if (!posts.length) return [];
+
+  const postIds = posts.map(p => p.post_id);
+
+  const { rows } = await pool.query(
+    `SELECT media_id, post_id, kind, url, position
+     FROM post_media
+     WHERE post_id = ANY($1::int[])
+     ORDER BY post_id, position`,
+    [postIds]
+  );
+
+  const mediaByPost = new Map();
+
+  for (const row of rows) {
+    if (!mediaByPost.has(row.post_id)) {
+      mediaByPost.set(row.post_id, []);
+    }
+
+    mediaByPost.get(row.post_id).push({
+      media_id: row.media_id,
+      kind: row.kind,
+      url: row.url,
+      position: row.position
+    });
+  }
+
+  return posts.map(post => ({
+    ...post,
+    media: mediaByPost.get(post.post_id) || []
+  }));
 };
 
 const SORT_OPTIONS = {
@@ -88,7 +133,7 @@ const getPostsByCommunity = async (communityId, sort, limit, offset) => {
       LIMIT $2 OFFSET $3`,
         [communityId, limit, offset],
       );
-      return result.rows;
+      return attachMedia(result.rows);
     },
   );
 };
@@ -122,7 +167,8 @@ const updatePost = async (postId, updates) => {
   if (post && (updates.body !== undefined || updates.flair !== undefined)) {
     reccService.embedPost(postId);
   }
-  return post;
+  if (!post) return null;
+  return (await attachMedia([post]))[0];
 };
 
 //author deletes their own post and lower their post count
@@ -172,7 +218,7 @@ const canViewPost = async (userId, community) => {
 
 const getPostDetail = async (postId, userId) => {
   const result = await pool.query(
-    `SELECT p.post_id, p.title, p.body, p.image, p.video, p.flair, p.tag,
+    `SELECT p.post_id, p.title, p.body, p.flair, p.tag,
             p.date_of_publish, p.updated_at, p.comment_count,
             p.author_id, p.community_id, p.upvotes, p.downvotes,
             u.username, u.displayname, u.pfp,
@@ -191,12 +237,10 @@ const getPostDetail = async (postId, userId) => {
   if (!row) return null;
 
   //rearrange the flat row into the shape the page wants
-  return {
+  const post = {
     post_id: row.post_id,
     title: row.title,
     body: row.body,
-    image: row.image,
-    video: row.video,
     flair: row.flair,
     tag: row.tag,
     date_of_publish: row.date_of_publish,
@@ -219,6 +263,7 @@ const getPostDetail = async (postId, userId) => {
     user_vote: row.vote_type ?? 0, //no vote row 0
     can_edit: row.author_id === userId, //logged out userId is undefined false
   };
+  return (await attachMedia([post]))[0];
 };
 
 // RECC: same select as getPostDetail ($2 = user), for many posts at once
@@ -238,8 +283,6 @@ const formatPost = (row, userId) => ({
   post_id: row.post_id,
   title: row.title,
   body: row.body,
-  image: row.image,
-  video: row.video,
   flair: row.flair,
   tag: row.tag,
   date_of_publish: row.date_of_publish,
@@ -271,9 +314,10 @@ const getPostsByIds = async (postIds, userId) => {
      WHERE p.post_id = ANY($1::int[]) AND p.is_removed = FALSE`,
     [postIds, userId ?? null],
   );
-  const byId = new Map(
-    result.rows.map((row) => [row.post_id, formatPost(row, userId)]),
+  const posts = await attachMedia(
+    result.rows.map((row) => formatPost(row, userId)),
   );
+  const byId = new Map(posts.map((post) => [post.post_id, post]));
   return postIds.map((id) => byId.get(id)).filter(Boolean);
 };
 
@@ -303,7 +347,7 @@ const getHotPosts = async (
      LIMIT $1`,
     [limit, userId ?? null, excludeIds, onlyJoined],
   );
-  return result.rows.map((row) => formatPost(row, userId));
+  return attachMedia(result.rows.map((row) => formatPost(row, userId)));
 };
 
 // all posts one user wrote, for their profile page ($2 = the viewer, null if logged out)
@@ -320,7 +364,7 @@ const getPostsByAuthor = async (authorId, viewerId, sort, limit, offset) => {
      LIMIT $3 OFFSET $4`,
     [authorId, viewerId ?? null, limit, offset],
   );
-  return result.rows.map((row) => formatPost(row, viewerId));
+  return attachMedia(result.rows.map((row) => formatPost(row, viewerId)));
 };
 
 // remember that this user opened this post
