@@ -5,6 +5,7 @@ import SortTabs from "../components/SortTabs.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import PostCard from "../components/PostCard.jsx";
 import { joinCommunity, NOT_LOGGED_IN } from "../api/community.js";
+import { useJoinedCommunities } from "../joinedCommunities.js";
 import { votePost } from "../api/post.js";
 import "./HomePage.css";
 
@@ -13,6 +14,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
   const [loading, setLoading] = useState(true); //start in waiting state
   const [error, setError] = useState(false); //start with no error
   const [sortBy, setSortBy] = useState("Hot"); // 'Hot', 'New' or 'Top'
+  const { isJoined, reloadJoined } = useJoinedCommunities(); // shared list of joined communities
 
   // runs once when the page opens
   useEffect(() => {
@@ -81,6 +83,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
   const handleJoin = async (communityId) => {
     try {
       await joinCommunity(communityId);
+      await reloadJoined(); // updates the left nav and every post card of that community
     } catch (err) {
       if (err.code === NOT_LOGGED_IN) {
         onOpenAuth("login");
@@ -119,7 +122,13 @@ export default function HomePage({ currentUser, onOpenAuth }) {
           {!loading && !error && posts.length === 0 && <p>No posts yet.</p>}
 
           {sortedPosts.map((p) => (
-            <PostCard key={p.post_id} post={p} onVote={handleVote} onJoin={handleJoin} />
+            <PostCard
+              key={p.post_id}
+              post={p}
+              onVote={handleVote}
+              onJoin={handleJoin}
+              isJoined={isJoined(p.community.community_id)}
+            />
           ))}
         </div>
         <Sidebar />

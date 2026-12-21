@@ -63,7 +63,10 @@ export async function joinCommunity(communityId) {
   })
   if (response.status === 401) throw notLoggedInError()
   if (!response.ok) throw new Error('Could not join community')
-  return response.json()
+  const data = await response.json()
+  // a private community answers 202: a join request was sent, the user is not a member yet
+  data.requested = response.status === 202
+  return data
 }
 
 export async function leaveCommunity(communityId) {
