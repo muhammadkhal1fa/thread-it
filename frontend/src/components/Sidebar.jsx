@@ -8,8 +8,6 @@ import './Sidebar.css'
 const FIRST_SHOWN = 5
 const MAX_SHOWN = 10
 
-const FOOTER_LINKS = ['Home', 'Popular', 'News', 'Explore', 'Rules', 'Privacy Policy', 'User Agreement', 'Accessibility']
-
 export default function Sidebar() {
   // the public communities with the most members, from the backend
   const [communities, setCommunities] = useState([])
@@ -62,9 +60,7 @@ export default function Sidebar() {
 
       <footer className="sidebar-footer">
         <nav>
-          {FOOTER_LINKS.map((link) => (
-            <a key={link} href="#">{link}</a>
-          ))}
+          <Link to="/">Home</Link>
         </nav>
         <p>thread-it © 2026. All rights reserved.</p>
       </footer>
