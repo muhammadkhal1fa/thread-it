@@ -5,6 +5,7 @@ const withTransaction = require('../config/transaction');
 const POST_NOT_FOUND = 'POST_NOT_FOUND';
 const PARENT_NOT_FOUND = 'PARENT_NOT_FOUND';
 const PARENT_DELETED = 'PARENT_DELETED';
+const COMMENT_NOT_FOUND = 'COMMENT_NOT_FOUND';
 
 const fail = (code, message) => {
   const err = new Error(message);
@@ -220,6 +221,82 @@ const toNode = (row, userId) => ({
 
 
 
+// one comment, for checking who wrote it before an edit or delete (null if it does not exist)
+const getComment = async (postId, commentId) => {
+  const result = await pool.query(
+    `SELECT post_id, comment_id, author_id, is_deleted, is_removed
+     FROM comments
+     WHERE post_id = $1 AND comment_id = $2`,
+    [postId, commentId],
+  );
+  return result.rows[0] || null;
+};
+
+// the author changes the text of their comment
+const updateComment = async (postId, commentId, text) => {
+  const result = await pool.query(
+    `UPDATE comments SET body = $3, updated_at = NOW()
+     WHERE post_id = $1 AND comment_id = $2
+       AND is_deleted = FALSE AND is_removed = FALSE
+     RETURNING post_id, comment_id, body, updated_at`,
+    [postId, commentId, text],
+  );
+  const comment = result.rows[0] || null;
+  if (comment) await redis.invalidate(`post_comments:${postId}`);
+  return comment;
+};
+
+// the author deletes their comment
+const deleteComment = async (postId, commentId, authorId) => {
+  await withTransaction(async (client) => {
+    // lock order: post, then comment, then user
+    await client.query(`SELECT 1 FROM posts WHERE post_id = $1 FOR UPDATE`, [postId]);
+
+    const result = await client.query(
+      `UPDATE comments SET is_deleted = TRUE
+       WHERE post_id = $1 AND comment_id = $2
+         AND is_deleted = FALSE AND is_removed = FALSE
+       RETURNING comment_id`,
+      [postId, commentId],
+    );
+    if (result.rows.length === 0) throw fail(COMMENT_NOT_FOUND, 'Comment not found');
+
+    await client.query(
+      `UPDATE posts SET comment_count = GREATEST(comment_count - 1, 0) WHERE post_id = $1`,
+      [postId],
+    );
+    await client.query(
+      `UPDATE users SET comments = GREATEST(comments - 1, 0) WHERE user_id = $1`,
+      [authorId],
+    );
+  });
+
+  await redis.invalidate(`post_comments:${postId}`);
+};
+
+
+const removeComment = async (postId, commentId) => {
+  await withTransaction(async (client) => {
+    await client.query(`SELECT 1 FROM posts WHERE post_id = $1 FOR UPDATE`, [postId]);
+
+    const result = await client.query(
+      `UPDATE comments SET is_removed = TRUE
+       WHERE post_id = $1 AND comment_id = $2
+         AND is_deleted = FALSE AND is_removed = FALSE
+       RETURNING comment_id`,
+      [postId, commentId],
+    );
+    if (result.rows.length === 0) throw fail(COMMENT_NOT_FOUND, 'Comment not found');
+
+    await client.query(
+      `UPDATE posts SET comment_count = GREATEST(comment_count - 1, 0) WHERE post_id = $1`,
+      [postId],
+    );
+  });
+
+  await redis.invalidate(`post_comments:${postId}`);
+};
+
 // all comments one user wrote, newest first, for their profile page ($2 = the viewer, null if logged out)
 // skips deleted and removed comments, removed posts, and private communities the viewer isn't in
 const getCommentsByAuthor = async (authorId, viewerId, limit, offset) => {
@@ -272,8 +349,13 @@ module.exports = {
   maskTree,
   countTree,
   createComment,
+  getComment,
+  updateComment,
+  deleteComment,
+  removeComment,
   POST_NOT_FOUND,
   PARENT_NOT_FOUND,
   PARENT_DELETED,
+  COMMENT_NOT_FOUND,
 };
 
