@@ -1,4 +1,6 @@
 const communityService = require('./community.service');
+const communityStorage = require('./community.storage');
+const { getImageFormat } = require('../config/imageFormat');
 const { isAdmin } = require('../auth/requireAdmin');
 
 const VALID_VISIBILITIES = ['public', 'private'];
@@ -51,13 +53,13 @@ const getById = async (req, res) => {
 
     // for private communities: outsiders only see the basic card, not rules or stats
     if (community.visibility === 'private' && !(await communityService.isMember(req.session.userId, communityId))) {
-      const { community_id, name, description, category, visibility } = community;
-      return res.status(200).json({ community_id, name, description, category, visibility });
+      const { community_id, name, description, category, visibility, image, banner_image } = community;
+      return res.status(200).json(communityStorage.withImageUrls({ community_id, name, description, category, visibility, image, banner_image }));
     }
 
     // the weekly_visitors / weekly_contributions columns are never updated, so count them from the last 7 days instead
     const weeklyStats = await communityService.getWeeklyStats(communityId);
-    return res.status(200).json({ ...community, ...weeklyStats });
+    return res.status(200).json(communityStorage.withImageUrls({ ...community, ...weeklyStats }));
   } catch (err) {
     console.error('Error fetching community:', err);
     return res.status(500).json({ error: 'Internal server error' });
@@ -104,7 +106,7 @@ const update = async (req, res) => {
       rules,
     });
 
-    return res.status(200).json(updated);
+    return res.status(200).json(communityStorage.withImageUrls(updated));
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'A community with this name already exists' });
@@ -131,6 +133,14 @@ const remove = async (req, res) => {
     }
 
     await communityService.deleteCommunity(communityId);
+    // the uploaded image and banner are not needed anymore
+    for (const key of [existing.image, existing.banner_image]) {
+      try {
+        await communityStorage.deleteCommunityImage(key);
+      } catch (err) {
+        console.error('Error deleting community image after deleting the community:', err);
+      }
+    }
     return res.status(204).send();
   } catch (err) {
     console.error('Error deleting community:', err);
@@ -521,7 +531,7 @@ const cancelJoinRequest = async (req, res) => {
 const listJoinedCommunities = async (req, res) => {
   try {
     const communities = await communityService.listJoinedCommunities(req.session.userId);
-    return res.status(200).json(communities); 
+    return res.status(200).json(communities.map(communityStorage.withImageUrls));
   } catch (err) {
     console.error('Error listing joined communities:', err);
     return res.status(500).json({ error: 'Internal server error' });
@@ -540,14 +550,93 @@ const listPopularCommunities = async (req, res) => {
     }
 
     const communities = await communityService.listPopularCommunities(limit);
-    return res.status(200).json(communities);
+    return res.status(200).json(communities.map(communityStorage.withImageUrls));
   } catch (err) {
     console.error('Error listing popular communities:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 };
 
+// ---------- community image (icon) and banner ----------
+// kind is 'image' or 'banner'; the column for each one
+const IMAGE_COLUMNS = { image: 'image', banner: 'banner_image' };
+
+// PUT /communities/:id/image  and  PUT /communities/:id/banner   (owner only, multipart field "image")
+const uploadImage = (kind) => async (req, res) => {
+  try {
+    const community = await getOwnedCommunity(req, res);
+    if (!community) return;
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'Provide an image in the "image" field' });
+    }
+    const format = getImageFormat(req.file.buffer);
+    if (!format) {
+      return res.status(400).json({ error: 'The image must be a PNG, JPEG, GIF, or WebP file' });
+    }
+
+    const column = IMAGE_COLUMNS[kind];
+    const key = await communityStorage.uploadCommunityImage(community.community_id, kind, req.file.buffer, format);
+
+    let updated;
+    try {
+      updated = await communityService.setCommunityImage(community.community_id, column, key);
+    } catch (err) {
+      // saving failed: don't leave the new file behind in the bucket
+      try {
+        await communityStorage.deleteCommunityImage(key);
+      } catch (cleanupErr) {
+        console.error('Error cleaning up uploaded community image:', cleanupErr);
+      }
+      throw err;
+    }
+    if (!updated) {
+      await communityStorage.deleteCommunityImage(key);
+      return res.status(404).json({ error: 'Community not found' });
+    }
+
+    // the old file is replaced, remove it from the bucket
+    if (community[column] && community[column] !== key) {
+      try {
+        await communityStorage.deleteCommunityImage(community[column]);
+      } catch (err) {
+        console.error('Error deleting the previous community image:', err);
+      }
+    }
+
+    return res.status(200).json(communityStorage.withImageUrls(updated));
+  } catch (err) {
+    console.error(`Error uploading community ${kind}:`, err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// DELETE /communities/:id/image  and  DELETE /communities/:id/banner   (owner only)
+const removeImage = (kind) => async (req, res) => {
+  try {
+    const community = await getOwnedCommunity(req, res);
+    if (!community) return;
+
+    const column = IMAGE_COLUMNS[kind];
+    const updated = await communityService.setCommunityImage(community.community_id, column, null);
+    if (!updated) {
+      return res.status(404).json({ error: 'Community not found' });
+    }
+    try {
+      await communityStorage.deleteCommunityImage(community[column]);
+    } catch (err) {
+      console.error('Error deleting the community image file:', err);
+    }
+    return res.status(200).json(communityStorage.withImageUrls(updated));
+  } catch (err) {
+    console.error(`Error removing community ${kind}:`, err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 module.exports = {
+  uploadImage,
+  removeImage,
   create,
   listPopularCommunities,
   getById,

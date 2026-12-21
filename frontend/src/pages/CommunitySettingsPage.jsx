@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import LeftNav from '../components/LeftNav.jsx'
+import {
+  AppearanceSection,
+  JoinRequestsSection,
+  ModeratorsSection,
+  RulesSection,
+} from '../components/CommunitySettingsSections.jsx'
 import { fetchCommunity, findCommunityByName, NOT_LOGGED_IN, updateCommunity } from '../api/community.js'
 import './CreateCommunityPage.css' // same form look as "Create a community"
 import './CommunitySettingsPage.css'
@@ -20,6 +26,15 @@ const VISIBILITY_OPTIONS = [
     label: 'Private',
     description: 'Only approved members can see posts. Others ask to join',
   },
+]
+
+// the tabs of the page; join requests only exist for private communities
+const TABS = [
+  { id: 'general', label: 'General' },
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'rules', label: 'Rules' },
+  { id: 'moderators', label: 'Moderators' },
+  { id: 'requests', label: 'Join requests', privateOnly: true },
 ]
 
 // the form values for a community from the backend (null fields become empty text boxes)
@@ -53,6 +68,7 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [activeTab, setActiveTab] = useState('general')
 
   // find the community by its name in the URL, then load all of its fields
   useEffect(() => {
@@ -170,6 +186,34 @@ export default function CommunitySettingsPage({ communityName, currentUser, onOp
         {notice}
 
         {notice === null && (
+          <div className="settings-tabs" role="tablist">
+            {TABS.filter((tab) => !tab.privateOnly || saved.visibility === 'private').map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={activeTab === tab.id ? 'settings-tab active' : 'settings-tab'}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {notice === null && activeTab === 'appearance' && (
+          <AppearanceSection community={community} onCommunityChange={setCommunity} onOpenAuth={onOpenAuth} />
+        )}
+        {notice === null && activeTab === 'rules' && <RulesSection community={community} onOpenAuth={onOpenAuth} />}
+        {notice === null && activeTab === 'moderators' && (
+          <ModeratorsSection community={community} onOpenAuth={onOpenAuth} />
+        )}
+        {notice === null && activeTab === 'requests' && saved.visibility === 'private' && (
+          <JoinRequestsSection community={community} onOpenAuth={onOpenAuth} />
+        )}
+
+        {notice === null && activeTab === 'general' && (
           <form onSubmit={handleSubmit}>
             <label className="create-community-field">
               <span className="create-community-label">
