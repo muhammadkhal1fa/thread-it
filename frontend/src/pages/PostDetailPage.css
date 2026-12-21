@@ -97,6 +97,15 @@
   color: var(--muted);
 }
 
+/* u/username opens the author's profile */
+.post-detail-author {
+  text-decoration: none;
+}
+
+.post-detail-author:hover {
+  text-decoration: underline;
+}
+
 /* ---------- the post ---------- */
 
 .post-detail-title {

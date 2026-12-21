@@ -223,6 +223,20 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* the other person's picture + name, opens their profile */
+.chat-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.chat-profile-link:hover .chat-list-name {
+  text-decoration: underline;
+}
+
 /* the back arrow is only needed on small screens */
 .chat-back {
   display: none;

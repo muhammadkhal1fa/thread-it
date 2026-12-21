@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { NavLink, useNavigate, useParams } from 'react-router'
+import { Link, NavLink, useNavigate, useParams } from 'react-router'
 import { io } from 'socket.io-client'
 import { NOT_LOGGED_IN, deleteMessage, fetchChats, fetchMessages, sendMessage, startChat } from '../api/chat.js'
 import { fetchSearch } from '../api/search.js'
@@ -381,11 +381,14 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
         <button type="button" className="chat-icon-button chat-back" title="Back to chats" onClick={onBack}>
           <BackIcon />
         </button>
-        <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" />
-        <div className="chat-list-text">
-          <span className="chat-list-name">{otherName}</span>
-          <span className="chat-list-sub">u/{chat.username}</span>
-        </div>
+        {/* the other person's picture and name open their profile */}
+        <Link className="chat-profile-link" to={'/u/' + encodeURIComponent(chat.username)}>
+          <img className="chat-avatar" src={getUserIcon(chat.pfp)} alt="" />
+          <div className="chat-list-text">
+            <span className="chat-list-name">{otherName}</span>
+            <span className="chat-list-sub">u/{chat.username}</span>
+          </div>
+        </Link>
       </header>
 
       <div className="chat-messages" ref={listRef} onScroll={handleScroll}>

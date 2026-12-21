@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { UpArrow, DownArrow } from './postCardIcons.jsx'
 import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
 import './CommentTree.css'
@@ -99,8 +100,21 @@ function Comment({ comment, onReply, onVote }) {
   return (
     <div className="comment">
       <div className="comment-header">
-        <img className="comment-avatar" src={authorPic} alt="" />
-        <span className="comment-author">{authorName}</span>
+        {/* a deleted comment has no author, so there is no profile to open */}
+        {comment.author === null && (
+          <>
+            <img className="comment-avatar" src={authorPic} alt="" />
+            <span className="comment-author">{authorName}</span>
+          </>
+        )}
+        {comment.author !== null && (
+          <>
+            <Link to={'/u/' + encodeURIComponent(authorName)}>
+              <img className="comment-avatar" src={authorPic} alt="" />
+            </Link>
+            <Link className="comment-author" to={'/u/' + encodeURIComponent(authorName)}>{authorName}</Link>
+          </>
+        )}
         <span className="comment-dot">•</span>
         <time className="comment-time" dateTime={comment.created_at}>{timeAgo(comment.created_at)}</time>
       </div>
