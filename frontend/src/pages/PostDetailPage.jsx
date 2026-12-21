@@ -6,7 +6,7 @@ import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import CommentTree, { CommentBox } from '../components/CommentTree.jsx'
 import { UpArrow, DownArrow, CommentIcon, ShareIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
-import { createComment, deletePost, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
+import { createComment, deleteComment, deletePost, editComment, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
 import { formatCount, timeAgo } from '../utils/format.js'
 import '../components/PostCard.css' // the vote / comment / share pills and the media look the same as in the feed
 import './PostDetailPage.css'
@@ -105,6 +105,8 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const [comments, setComments] = useState([])
   const [commentSort, setCommentSort] = useState('old')
   const [commentsError, setCommentsError] = useState('')
+  // the backend says if the user moderates this community (then they can delete any comment)
+  const [canModerate, setCanModerate] = useState(false)
 
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -182,6 +184,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
         const data = await fetchComments(postId, commentSort)
         if (cancelled) return
         setComments(data.comments)
+        setCanModerate(data.can_moderate)
         setCommentsError('')
       } catch (err) {
         if (cancelled) return
@@ -370,6 +373,50 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
       } else {
         setPostError(err.message)
       }
+    }
+  }
+
+  // saves the new text of your own comment, returns true when it worked
+  const handleEditComment = async (commentId, text) => {
+    try {
+      // the backend sends back { body, updated_at }
+      const updated = await editComment(post.post_id, commentId, text)
+      setComments((current) => updateInTree(current, commentId, { body: updated.body, updated_at: updated.updated_at }))
+      setActionError('')
+      return true
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setActionError(err.message)
+      }
+      return false
+    }
+  }
+
+  // deletes a comment (yours, or anyone's if you moderate), the user already confirmed
+  const handleDeleteComment = async (commentId) => {
+    try {
+      await deleteComment(post.post_id, commentId)
+      // the backend lowers comment_count by 1 too, so this matches it
+      setPost((current) => ({ ...current, comment_count: current.comment_count - 1 }))
+      setActionError('')
+    } catch (err) {
+      if (err.code === NOT_LOGGED_IN) {
+        onOpenAuth('login')
+      } else {
+        setActionError(err.message)
+      }
+      return
+    }
+
+    // load the comments again: the backend decides what stays
+    // (a deleted comment with replies stays as [deleted by user], without replies it is gone)
+    try {
+      const data = await fetchComments(post.post_id, commentSort)
+      setComments(data.comments)
+    } catch (err) {
+      console.error(err)
     }
   }
 
@@ -591,7 +638,14 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
               <p className="post-detail-message">No comments yet. Be the first to comment!</p>
             )}
 
-            <CommentTree comments={comments} onReply={handleAddComment} onVote={handleCommentVote} />
+            <CommentTree
+              comments={comments}
+              onReply={handleAddComment}
+              onVote={handleCommentVote}
+              onEdit={handleEditComment}
+              onDelete={handleDeleteComment}
+              canModerate={canModerate}
+            />
           </section>
         </div>
 
