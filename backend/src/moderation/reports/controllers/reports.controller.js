@@ -63,6 +63,18 @@ function createReportsController(reportsService) {
     }
   }
 
+  async function getAllReports(req, res, next) {
+    try {
+      const data = await reportsService.getAllReports(req.query);
+      return res.status(200).json({
+        success: true,
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async function getReportDetail(req, res, next) {
     try {
       const data = await reportsService.getReportDetail(
@@ -160,6 +172,7 @@ function createReportsController(reportsService) {
     submitPostReport,
     getMyReports,
     getCommunityReports,
+    getAllReports,
     getReportDetail,
     evaluateReport,
     updateReportStatus,

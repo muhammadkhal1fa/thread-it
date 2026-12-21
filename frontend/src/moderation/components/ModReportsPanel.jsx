@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { timeAgo } from '../../utils/format.js'
 import {
   evaluateReport,
+  fetchAllReports,
   fetchCommunityReports,
   fetchReportDetail,
   reopenReport,
@@ -95,14 +96,20 @@ function ReopenIcon() {
   )
 }
 
-export default function ModReportsPanel({ communityId, communityName }) {
+export default function ModReportsPanel({
+  communityId,
+  communityName,
+  isAllCommunities = false,
+}) {
+  const isAll = isAllCommunities || String(communityId) === 'all'
   const [targetTypeFilter, setTargetTypeFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('open')
   const [queueData, setQueueData] = useState({ reports: [], counts: {} })
   const [loadingQueue, setLoadingQueue] = useState(true)
   const [queueError, setQueueError] = useState('')
 
-  const [selectedReportId, setSelectedReportId] = useState(null)
+  const [selectedTarget, setSelectedTarget] = useState(null)
+  const selectedReportId = selectedTarget?.reportId ?? null
   const [detailData, setDetailData] = useState(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [detailError, setDetailError] = useState('')
@@ -159,28 +166,37 @@ export default function ModReportsPanel({ communityId, communityName }) {
 
   const loadQueue = useCallback(
     async (preferredReportId = null, overrideStatus = null) => {
-      if (!communityId) return
+      if (!isAll && !communityId) return
       const activeStatus = overrideStatus ?? statusFilter
       try {
         setQueueError('')
-        const data = await fetchCommunityReports(communityId, {
+        const query = {
           targetType: targetTypeFilter,
           status: activeStatus,
           limit: 50,
           offset: 0,
-        })
+        }
+        const data = isAll
+          ? await fetchAllReports(query)
+          : await fetchCommunityReports(communityId, query)
         const list = data?.reports || []
         setQueueData({
           reports: list,
           counts: data?.counts || {},
         })
 
-        setSelectedReportId((prevId) => {
-          const target = preferredReportId ?? prevId
-          if (target && list.some((r) => r.reportId === target)) {
-            return target
+        setSelectedTarget((prev) => {
+          const wantedId = preferredReportId ?? prev?.reportId ?? null
+          const matched = wantedId
+            ? list.find((r) => r.reportId === wantedId)
+            : null
+          if (matched) {
+            return { reportId: matched.reportId, communityId: matched.communityId }
           }
-          return list[0]?.reportId ?? null
+          if (list[0]) {
+            return { reportId: list[0].reportId, communityId: list[0].communityId }
+          }
+          return null
         })
       } catch (err) {
         setQueueError(err.message || 'Could not load reports.')
@@ -188,19 +204,20 @@ export default function ModReportsPanel({ communityId, communityName }) {
         setLoadingQueue(false)
       }
     },
-    [communityId, targetTypeFilter, statusFilter],
+    [isAll, communityId, targetTypeFilter, statusFilter],
   )
 
   const loadDetail = useCallback(
-    async (reportId) => {
-      if (!communityId || !reportId) {
+    async (reportId, reportCommunityId = null) => {
+      const targetCommunityId = isAll ? reportCommunityId : communityId
+      if (!targetCommunityId || !reportId) {
         setDetailData(null)
         return
       }
       setLoadingDetail(true)
       setDetailError('')
       try {
-        const data = await fetchReportDetail(communityId, reportId)
+        const data = await fetchReportDetail(targetCommunityId, reportId)
         setDetailData(data)
         applyDecisionDefaults(data?.report)
       } catch (err) {
@@ -209,7 +226,7 @@ export default function ModReportsPanel({ communityId, communityName }) {
         setLoadingDetail(false)
       }
     },
-    [communityId, applyDecisionDefaults],
+    [isAll, communityId, applyDecisionDefaults],
   )
 
   useEffect(() => {
@@ -228,13 +245,13 @@ export default function ModReportsPanel({ communityId, communityName }) {
     let active = true
     const run = async () => {
       if (!active) return
-      await loadDetail(selectedReportId)
+      await loadDetail(selectedTarget?.reportId ?? null, selectedTarget?.communityId ?? null)
     }
     run()
     return () => {
       active = false
     }
-  }, [selectedReportId, loadDetail])
+  }, [selectedTarget, loadDetail])
 
   const handleFilterChange = (nextStatus) => {
     setActionFeedback('')
@@ -243,11 +260,11 @@ export default function ModReportsPanel({ communityId, communityName }) {
     setStatusFilter(nextStatus)
   }
 
-  const handleSelectReport = (reportId) => {
+  const handleSelectReport = (item) => {
     setActionFeedback('')
     setActionError('')
     setOpenMenuKey(null)
-    setSelectedReportId(reportId)
+    setSelectedTarget({ reportId: item.reportId, communityId: item.communityId })
   }
 
   const handleActionTypeChange = (nextAction) => {
@@ -264,14 +281,18 @@ export default function ModReportsPanel({ communityId, communityName }) {
   }
 
   const handleRunEvaluation = async () => {
-    if (!selectedReportId || evaluating) return
+    const targetCommunityId = selectedTarget?.communityId ?? (isAll ? null : communityId)
+    if (!selectedReportId || !targetCommunityId || evaluating) return
     setEvaluating(true)
     setActionError('')
     setActionFeedback('')
     try {
-      await evaluateReport(communityId, selectedReportId)
+      await evaluateReport(targetCommunityId, selectedReportId)
       setActionFeedback('Advisory AI evaluation saved.')
-      await Promise.all([loadQueue(selectedReportId), loadDetail(selectedReportId)])
+      await Promise.all([
+        loadQueue(selectedReportId),
+        loadDetail(selectedReportId, targetCommunityId),
+      ])
     } catch (err) {
       setActionError(err.message || 'AI evaluation failed.')
     } finally {
@@ -279,21 +300,23 @@ export default function ModReportsPanel({ communityId, communityName }) {
     }
   }
 
-  const handleReopenReport = async (targetReportId) => {
-    if (!targetReportId || reopeningId) return
+  const handleReopenReport = async (targetReportId, targetCommunityId = null) => {
+    const effectiveCommId =
+      targetCommunityId ?? selectedTarget?.communityId ?? (isAll ? null : communityId)
+    if (!targetReportId || !effectiveCommId || reopeningId) return
     setOpenMenuKey(null)
     setReopeningId(targetReportId)
     setActionError('')
     setActionFeedback('')
     try {
-      await reopenReport(communityId, targetReportId)
+      await reopenReport(effectiveCommId, targetReportId)
       setLoadingQueue(true)
       setStatusFilter('open')
-      setSelectedReportId(targetReportId)
+      setSelectedTarget({ reportId: targetReportId, communityId: effectiveCommId })
       setActionFeedback(`Report #${targetReportId} re-opened and moved back to Open queue.`)
       await Promise.all([
         loadQueue(targetReportId, 'open'),
-        loadDetail(targetReportId),
+        loadDetail(targetReportId, effectiveCommId),
       ])
     } catch (err) {
       setActionError(err.message || 'Could not re-open report.')
@@ -304,7 +327,8 @@ export default function ModReportsPanel({ communityId, communityName }) {
 
   const handleDecisionSubmit = async (event) => {
     event.preventDefault()
-    if (!selectedReportId || submittingDecision) return
+    const targetCommunityId = selectedTarget?.communityId ?? (isAll ? null : communityId)
+    if (!selectedReportId || !targetCommunityId || submittingDecision) return
 
     const trimmedReason = decisionReason.trim()
     if (trimmedReason.length < 5) {
@@ -331,9 +355,12 @@ export default function ModReportsPanel({ communityId, communityName }) {
     setActionError('')
     setActionFeedback('')
     try {
-      await submitModerationDecision(communityId, selectedReportId, payload)
+      await submitModerationDecision(targetCommunityId, selectedReportId, payload)
       setActionFeedback(`Decision recorded (${formatActionLabel(actionType)}).`)
-      await Promise.all([loadQueue(selectedReportId), loadDetail(selectedReportId)])
+      await Promise.all([
+        loadQueue(selectedReportId),
+        loadDetail(selectedReportId, targetCommunityId),
+      ])
     } catch (err) {
       setActionError(err.message || 'Could not submit decision.')
     } finally {
@@ -445,7 +472,12 @@ export default function ModReportsPanel({ communityId, communityName }) {
             <div className="mod-reports-empty">
               No reports in{' '}
               <strong>{STATUS_TABS.find((t) => t.id === statusFilter)?.label}</strong>
-              {communityName ? ` for t/${communityName}` : ''}.
+              {isAll
+                ? ' across all communities'
+                : communityName
+                  ? ` for t/${communityName}`
+                  : ''}
+              .
             </div>
           ) : (
             reports.map((item) => {
@@ -469,11 +501,11 @@ export default function ModReportsPanel({ communityId, communityName }) {
                   className={
                     isSelected ? 'mod-report-row selected' : 'mod-report-row'
                   }
-                  onClick={() => handleSelectReport(item.reportId)}
+                  onClick={() => handleSelectReport(item)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      handleSelectReport(item.reportId)
+                      handleSelectReport(item)
                     }
                   }}
                 >
@@ -482,6 +514,11 @@ export default function ModReportsPanel({ communityId, communityName }) {
                       <span className={`mod-type-tag ${item.targetType}`}>
                         {item.targetType}
                       </span>{' '}
+                      {isAll && item.communityName && (
+                        <>
+                          <span className="mod-community-tag">t/{item.communityName}</span>{' '}
+                        </>
+                      )}
                       u/{rowAuthor?.username || '[deleted]'} · #{item.reportId}
                     </span>
 
@@ -521,7 +558,7 @@ export default function ModReportsPanel({ communityId, communityName }) {
                                 className="mod-reopen-item"
                                 role="menuitem"
                                 disabled={reopeningId === item.reportId}
-                                onClick={() => handleReopenReport(item.reportId)}
+                                onClick={() => handleReopenReport(item.reportId, item.communityId)}
                               >
                                 <ReopenIcon />
                                 <span>
@@ -580,6 +617,15 @@ export default function ModReportsPanel({ communityId, communityName }) {
                     )}
                   </h3>
                   <p className="mod-detail-sub">
+                    {report.communityName && (
+                      <>
+                        in{' '}
+                        <Link to={`/t/${encodeURIComponent(report.communityName)}`}>
+                          t/{report.communityName}
+                        </Link>
+                        {' · '}
+                      </>
+                    )}
                     Post:{' '}
                     <Link to={`/post/${report.postId}`}>{report.postTitle}</Link>
                     {' · '}Reported by u/{report.reporter?.username || 'unknown'}
@@ -641,7 +687,7 @@ export default function ModReportsPanel({ communityId, communityName }) {
                             className="mod-reopen-item"
                             role="menuitem"
                             disabled={reopeningId === report.reportId}
-                            onClick={() => handleReopenReport(report.reportId)}
+                            onClick={() => handleReopenReport(report.reportId, report.communityId)}
                           >
                             <ReopenIcon />
                             <span>

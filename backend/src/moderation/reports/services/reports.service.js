@@ -164,6 +164,38 @@ function createReportsService(reportsRepository, options = {}) {
     };
   }
 
+  async function getAllReports(query = {}) {
+    const filters = validateQueueFilters(query);
+
+    const [reports, counts] = await Promise.all([
+      reportsRepository.listAllReports({
+        targetType: filters.targetType,
+        statusFilter: filters.statusFilter,
+        statuses: filters.statuses,
+        limit: filters.limit,
+        offset: filters.offset,
+      }),
+      reportsRepository.getAllReportCounts({
+        targetType: filters.targetType,
+      }),
+    ]);
+
+    return {
+      scope: "all",
+      filters: {
+        targetType: filters.targetType,
+        status: filters.statusFilter,
+      },
+      counts,
+      reports,
+      pagination: {
+        limit: filters.limit,
+        offset: filters.offset,
+        count: reports.length,
+      },
+    };
+  }
+
   async function getReportDetail(communityId, reportId) {
     const commId = parsePositiveInt(communityId, "community ID");
     const repId = parsePositiveInt(reportId, "report ID");
@@ -286,6 +318,7 @@ function createReportsService(reportsRepository, options = {}) {
     submitPostReport,
     getMyReports,
     getCommunityReports,
+    getAllReports,
     getReportDetail,
     evaluateReport,
     updateReportStatus,

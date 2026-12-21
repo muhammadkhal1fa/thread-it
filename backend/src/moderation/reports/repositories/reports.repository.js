@@ -40,6 +40,7 @@ function mapQueueRow(row) {
   return {
     reportId: Number(row.report_id),
     communityId: Number(row.community_id),
+    communityName: row.community_name || null,
     targetType: row.target_type,
     postId: Number(row.post_id),
     commentId: row.comment_id === null ? null : Number(row.comment_id),
@@ -339,6 +340,7 @@ function createReportsRepository(options = {}) {
       `SELECT
          r.report_id,
          r.community_id,
+         cm.name AS community_name,
          r.target_type,
          r.post_id,
          r.comment_id,
@@ -375,6 +377,7 @@ function createReportsRepository(options = {}) {
          us.status AS suspension_status,
          us.end_date AS suspension_end_date
        FROM reports r
+       JOIN communities cm ON cm.community_id = r.community_id
        JOIN users rep ON rep.user_id = r.reporter_id
        JOIN posts p ON p.post_id = r.post_id
        LEFT JOIN users pa ON pa.user_id = p.author_id
@@ -405,6 +408,121 @@ function createReportsRepository(options = {}) {
     );
 
     return result.rows.map(mapQueueRow);
+  }
+
+  async function listAllReports({
+    targetType,
+    statusFilter,
+    statuses,
+    limit,
+    offset,
+  }) {
+    const result = await db.query(
+      `SELECT
+         r.report_id,
+         r.community_id,
+         cm.name AS community_name,
+         r.target_type,
+         r.post_id,
+         r.comment_id,
+         r.reason,
+         r.status,
+         r.created_at,
+         r.updated_at,
+         p.title AS post_title,
+         p.body AS post_body,
+         p.is_removed AS post_is_removed,
+         p.author_id AS post_author_id,
+         pa.username AS post_author_username,
+         pa.displayname AS post_author_displayname,
+         rep.user_id AS reporter_id,
+         rep.username AS reporter_username,
+         rep.displayname AS reporter_displayname,
+         c.body AS comment_body,
+         c.is_deleted AS comment_is_deleted,
+         c.is_removed AS comment_is_removed,
+         c.author_id AS comment_author_id,
+         ca.username AS comment_author_username,
+         ca.displayname AS comment_author_displayname,
+         re.evaluation_id,
+         re.finding AS evaluation_finding,
+         re.confidence AS evaluation_confidence,
+         re.model_name AS evaluation_model_name,
+         re.created_at AS evaluation_created_at,
+         ma.action_id,
+         ma.action_type,
+         ma.decision_reason,
+         ma.created_at AS action_created_at,
+         mu.username AS moderator_username,
+         us.suspension_type,
+         us.status AS suspension_status,
+         us.end_date AS suspension_end_date
+       FROM reports r
+       JOIN communities cm ON cm.community_id = r.community_id
+       JOIN users rep ON rep.user_id = r.reporter_id
+       JOIN posts p ON p.post_id = r.post_id
+       LEFT JOIN users pa ON pa.user_id = p.author_id
+       LEFT JOIN comments c
+         ON c.post_id = r.post_id
+        AND c.comment_id = r.comment_id
+       LEFT JOIN users ca ON ca.user_id = c.author_id
+       LEFT JOIN report_evaluations re ON re.report_id = r.report_id
+       LEFT JOIN moderation_actions ma ON ma.report_id = r.report_id
+       LEFT JOIN users mu ON mu.user_id = ma.moderator_id
+       LEFT JOIN user_suspensions us ON us.suspension_id = ma.suspension_id
+       WHERE ($1::text = 'all' OR r.target_type = $1)
+         AND (
+           ($2::text = 'open' AND r.status NOT IN ('action_taken', 'dismissed') AND ma.action_id IS NULL)
+           OR ($2::text = 'action_taken' AND (r.status = 'action_taken' OR (r.status = 'no_violation' AND ma.action_id IS NOT NULL)))
+           OR ($2::text NOT IN ('open', 'action_taken') AND ($3::text[] IS NULL OR r.status = ANY($3::text[])))
+         )
+       ORDER BY
+         CASE
+           WHEN r.status NOT IN ('action_taken', 'dismissed') AND ma.action_id IS NULL THEN 0
+           ELSE 1
+         END ASC,
+         r.created_at DESC,
+         r.report_id DESC
+       LIMIT $4 OFFSET $5`,
+      [targetType, statusFilter || "all", statuses, limit, offset]
+    );
+
+    return result.rows.map(mapQueueRow);
+  }
+
+  async function getAllReportCounts({ targetType }) {
+    const result = await db.query(
+      `SELECT
+         COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE r.status = 'submitted')::int AS submitted,
+         COUNT(*) FILTER (WHERE r.status = 'investigating')::int AS investigating,
+         COUNT(*) FILTER (WHERE r.status = 'violation_found')::int AS violation_found,
+         COUNT(*) FILTER (WHERE r.status = 'no_violation')::int AS no_violation,
+         COUNT(*) FILTER (
+           WHERE r.status = 'action_taken'
+              OR (r.status = 'no_violation' AND ma.action_id IS NOT NULL)
+         )::int AS action_taken,
+         COUNT(*) FILTER (WHERE r.status = 'dismissed')::int AS dismissed,
+         COUNT(*) FILTER (
+           WHERE r.status NOT IN ('action_taken', 'dismissed')
+             AND ma.action_id IS NULL
+         )::int AS open
+       FROM reports r
+       LEFT JOIN moderation_actions ma ON ma.report_id = r.report_id
+       WHERE ($1::text = 'all' OR r.target_type = $1)`,
+      [targetType]
+    );
+
+    return result.rows[0] || {
+      total: 0,
+      submitted: 0,
+      investigating: 0,
+      violation_found: 0,
+      no_violation: 0,
+      action_taken: 0,
+      dismissed: 0,
+      open: 0,
+    };
   }
 
   async function getCommunityReportCounts(communityId, { targetType }) {
@@ -1133,6 +1251,8 @@ function createReportsRepository(options = {}) {
     listReportsByReporter,
     listCommunityReports,
     getCommunityReportCounts,
+    listAllReports,
+    getAllReportCounts,
     getReportDetail,
     getActiveRegulations,
     getCommunityRules,

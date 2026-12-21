@@ -47,14 +47,18 @@ export function fetchModeratedCommunities() {
   return requestJson('/api/moderation/analytics/communities')
 }
 
+function resolveAnalyticsScope(communityId) {
+  return String(communityId) === 'all' ? 'all' : encodeURIComponent(communityId)
+}
+
 export function fetchCommunityOverview(communityId, params) {
-  return requestJson(`/api/moderation/analytics/${communityId}/overview${buildQuery(params)}`)
+  return requestJson(`/api/moderation/analytics/${resolveAnalyticsScope(communityId)}/overview${buildQuery(params)}`)
 }
 
 export function fetchCommunityActivity(communityId, params) {
-  return requestJson(`/api/moderation/analytics/${communityId}/activity${buildQuery(params)}`)
+  return requestJson(`/api/moderation/analytics/${resolveAnalyticsScope(communityId)}/activity${buildQuery(params)}`)
 }
 
 export function fetchTopicDistribution(communityId, params) {
-  return requestJson(`/api/moderation/analytics/${communityId}/topics${buildQuery(params)}`)
+  return requestJson(`/api/moderation/analytics/${resolveAnalyticsScope(communityId)}/topics${buildQuery(params)}`)
 }

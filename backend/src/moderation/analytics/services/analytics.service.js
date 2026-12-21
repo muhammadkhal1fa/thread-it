@@ -152,12 +152,95 @@ function createAnalyticsService(repository) {
     return calculateTopicDistribution(assignments).slice(0, parsedLimit);
   }
 
+  async function getPlatformOverview(options = {}) {
+    const { startDate, endDate } = resolveOptionalDateRange(
+      options.startDate,
+      options.endDate,
+      options.range
+    );
+
+    const counts = await repository.getOverviewCounts(null, startDate, endDate);
+    const totalUpvotes = Number(counts.totalUpvotes) || 0;
+    const totalDownvotes = Number(counts.totalDownvotes) || 0;
+    const totalVotes =
+      counts.totalVotes !== undefined
+        ? Number(counts.totalVotes) || 0
+        : totalUpvotes + totalDownvotes;
+
+    return {
+      startDate,
+      endDate,
+      totalPosts: Number(counts.totalPosts) || 0,
+      totalComments: Number(counts.totalComments) || 0,
+      totalUpvotes,
+      totalDownvotes,
+      totalVotes,
+      classifiedPosts: Number(counts.classifiedPosts) || 0,
+      totalMembers: Number(counts.totalMembers) || 0
+    };
+  }
+
+  async function getPlatformActivity(options = {}) {
+    const { startDate, endDate } = getDateRange(
+      options.startDate,
+      options.endDate
+    );
+
+    const events = await repository.getActivityEvents(
+      null,
+      startDate,
+      endDate
+    );
+
+    return {
+      startDate,
+      endDate,
+      activity: aggregateDailyActivity(events, startDate, endDate)
+    };
+  }
+
+  async function getPlatformTopicDistribution(options = {}) {
+    const { startDate, endDate } = resolveOptionalDateRange(
+      options.startDate,
+      options.endDate,
+      options.range
+    );
+
+    const assignments = await repository.getTopicAssignments(null, startDate, endDate);
+    return calculateTopicDistribution(assignments);
+  }
+
+  async function getPlatformTrendingTopics(limit = 5, options = {}) {
+    const parsedLimit = Number(limit);
+
+    if (
+      !Number.isInteger(parsedLimit) ||
+      parsedLimit < 1 ||
+      parsedLimit > 50
+    ) {
+      throw new Error("Trending topics limit must be between 1 and 50.");
+    }
+
+    const { startDate, endDate } = resolveOptionalDateRange(
+      options.startDate,
+      options.endDate,
+      options.range
+    );
+
+    const assignments = await repository.getTopicAssignments(null, startDate, endDate);
+    return calculateTopicDistribution(assignments).slice(0, parsedLimit);
+  }
+
   return {
     getModeratedCommunities,
     getOverview,
     getCommunityActivity,
     getTopicDistribution,
-    getTrendingTopics
+    getTrendingTopics,
+    getPlatformOverview,
+    getPlatformActivity,
+    getPlatformTopicDistribution,
+    getPlatformTrendingTopics
   };
 }
 

@@ -6,6 +6,15 @@ import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import CommentTree, { CommentBox } from '../components/CommentTree.jsx'
 import MediaGallery from '../components/MediaGallery.jsx'
 import ReportCommentModal from '../moderation/components/ReportCommentModal.jsx'
+import {
+  PostSummaryDrawer,
+  SummarizeButton,
+} from '../assistant/components/PostSummaryBox.jsx'
+import {
+  canSummarizePost,
+  MIN_SUMMARY_BODY_CHARS,
+  usePostSummary,
+} from '../assistant/hooks/usePostSummary.js'
 import { UpArrow, DownArrow, CommentIcon, ShareIcon, DotsIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
 import { createComment, deleteComment, deletePost, editComment, editPost, fetchComments, fetchPost, POST_NOT_FOUND, TAG_VALUES, voteComment, votePost } from '../api/post.js'
@@ -116,6 +125,9 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   const [reportingTarget, setReportingTarget] = useState(null)
   const [isPostMenuOpen, setIsPostMenuOpen] = useState(false)
   const postMenuRef = useRef(null)
+  const summary = usePostSummary(post?.post_id)
+  const summarizable = canSummarizePost(post)
+  const summarizeDisabledReason = `Post must be at least ${MIN_SUMMARY_BODY_CHARS} characters to summarize`
 
   useEffect(() => {
     if (!isPostMenuOpen) return
@@ -653,6 +665,14 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                 <span>{copied ? 'Copied!' : 'Share'}</span>
               </button>
 
+              <SummarizeButton
+                open={summary.open}
+                loading={summary.loading}
+                disabled={!summarizable}
+                disabledReason={summarizeDisabledReason}
+                onClick={summary.toggle}
+              />
+
               {/* only the author gets these (the backend sends can_edit) */}
               {post.can_edit && !showEditor && (
                 <>
@@ -665,6 +685,15 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                 </>
               )}
             </div>
+
+            <PostSummaryDrawer
+              open={summarizable && summary.open}
+              loading={summary.loading}
+              data={summary.data}
+              error={summary.error}
+              onClose={summary.close}
+              onRetry={summary.retry}
+            />
 
             {postError && <p className="post-detail-error">{postError}</p>}
           </article>

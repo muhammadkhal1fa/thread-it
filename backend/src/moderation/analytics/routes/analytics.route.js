@@ -1,5 +1,6 @@
 const express = require('express');
 
+const { requireAdmin } = require('../../../auth/requireAdmin');
 const {
   requireCommunityModerator,
   requireModSession,
@@ -12,6 +13,31 @@ function createAnalyticsRoutes(analyticsController) {
     '/communities',
     requireModSession,
     analyticsController.getModeratedCommunities
+  );
+
+  // Platform admin-only cross-community analytics (must be before /:communityId routes)
+  router.get(
+    '/all/overview',
+    requireAdmin,
+    analyticsController.getPlatformOverview
+  );
+
+  router.get(
+    '/all/activity',
+    requireAdmin,
+    analyticsController.getPlatformActivity
+  );
+
+  router.get(
+    '/all/topics',
+    requireAdmin,
+    analyticsController.getPlatformTopicDistribution
+  );
+
+  router.get(
+    '/all/trending',
+    requireAdmin,
+    analyticsController.getPlatformTrendingTopics
   );
 
   router.get(

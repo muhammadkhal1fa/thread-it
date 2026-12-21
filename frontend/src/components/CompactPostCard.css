@@ -1,9 +1,14 @@
 .compact-post {
   display: flex;
-  align-items: flex-start;
-  gap: 24px;
+  flex-direction: column;
   padding: 24px 0;
   border-bottom: 1px solid var(--border);
+}
+
+.compact-post-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
 }
 
 .compact-post-main {
