@@ -280,6 +280,19 @@ const listModerators = async (communityId) => {
 };
 
 
+// everyone in the community with their role ('member' or 'moderator'), moderators first, then by join date
+// not cached: joining and leaving change it all the time
+const listMembers = async (communityId) => {
+  const result = await pool.query(
+    `SELECT u.user_id, u.username, u.displayname, m.role, m.joined_at
+     FROM community_members m JOIN users u ON u.user_id = m.user_id
+     WHERE m.community_id = $1
+     ORDER BY m.role = 'moderator' DESC, m.joined_at`,
+    [communityId],
+  );
+  return result.rows;
+};
+
 const requestToJoin = async (userId, communityId) => {
   await pool.query(
     `INSERT INTO community_join_requests (user_id, community_id)
@@ -388,6 +401,7 @@ module.exports = {
   deleteJoinRequest,
   setMemberRole,
   listModerators,
+  listMembers,
   getCommunityById,
   getWeeklyStats,
   isMember,

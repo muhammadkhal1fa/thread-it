@@ -159,7 +159,7 @@ export default function ActivityLineChart({ activity, startDate, endDate }) {
           aria-label="Community activity chart"
         >
           {daily.length === 0 ? (
-            <text x={W / 2} y={H / 2} textAnchor="middle" fill="rgba(0,0,0,0.55)" fontSize="13">
+            <text x={W / 2} y={H / 2} textAnchor="middle" style={{ fill: 'var(--muted)' }} fontSize="13">
               No activity data in this timeframe.
             </text>
           ) : (
@@ -171,14 +171,14 @@ export default function ActivityLineChart({ activity, startDate, endDate }) {
                     y1={tick.y}
                     x2={W - pad.right}
                     y2={tick.y}
-                    stroke="rgba(0,0,0,0.1)"
+                    style={{ stroke: 'var(--border)' }}
                     strokeDasharray="3 3"
                   />
                   <text
                     x={pad.left - 8}
                     y={tick.y + 4}
                     textAnchor="end"
-                    fill="rgba(0,0,0,0.55)"
+                    style={{ fill: 'var(--muted)' }}
                     fontSize="12"
                   >
                     {tick.label}
@@ -192,7 +192,7 @@ export default function ActivityLineChart({ activity, startDate, endDate }) {
                   x={lbl.x}
                   y={H - 6}
                   textAnchor={lbl.anchor}
-                  fill="rgba(0,0,0,0.55)"
+                  style={{ fill: 'var(--muted)' }}
                   fontSize="12"
                 >
                   {lbl.text}
@@ -232,7 +232,7 @@ export default function ActivityLineChart({ activity, startDate, endDate }) {
                             cy={pt.y}
                             r="3"
                             fill={series.color}
-                            stroke="#ffffff"
+                            style={{ stroke: 'var(--white)' }}
                             strokeWidth="1.5"
                           />
                         ) : null,
@@ -247,7 +247,7 @@ export default function ActivityLineChart({ activity, startDate, endDate }) {
                   y1={pad.top}
                   x2={hoverX}
                   y2={pad.top + plotH}
-                  stroke="rgba(0,0,0,0.45)"
+                  style={{ stroke: 'var(--muted)' }}
                   strokeWidth="1"
                   strokeDasharray="3 3"
                 />

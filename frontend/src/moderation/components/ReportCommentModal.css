@@ -207,20 +207,20 @@
 .mod-reg-severity.low {
   border-color: rgba(0, 121, 211, 0.35);
   background: rgba(0, 121, 211, 0.1);
-  color: #0369a1;
+  color: var(--link);
 }
 
 .mod-reg-severity.medium {
   border-color: rgba(217, 119, 6, 0.35);
   background: rgba(245, 158, 11, 0.12);
-  color: #92400e;
+  color: var(--warning-text);
 }
 
 .mod-reg-severity.high,
 .mod-reg-severity.critical {
   border-color: rgba(255, 69, 0, 0.4);
   background: rgba(255, 69, 0, 0.12);
-  color: #c2410c;
+  color: var(--warning-text);
 }
 
 .mod-reg-option-title {
@@ -272,7 +272,7 @@
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(255, 69, 0, 0.1);
-  color: #c2410c;
+  color: var(--warning-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -318,7 +318,7 @@
   height: 44px;
   border-radius: 50%;
   background: rgba(70, 209, 96, 0.18);
-  color: #14532d;
+  color: var(--success-text);
   font-size: 22px;
   font-weight: 800;
 }

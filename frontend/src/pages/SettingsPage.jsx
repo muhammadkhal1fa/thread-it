@@ -9,6 +9,7 @@ import {
 } from '../api/user.js'
 import { DEFAULT_USER_ICON, getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import { isPasswordValid } from '../utils/passwordRules.js'
+import { PasswordInput } from '../components/PasswordToggle.jsx'
 import './SettingsPage.css'
 
 const TABS = [
@@ -585,8 +586,7 @@ export default function SettingsPage({
               <form className="settings-modal-form" onSubmit={handleSavePassword}>
                 <label className="settings-field">
                   <span>Current password</span>
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={draftCurrentPassword}
                     onChange={(e) => setDraftCurrentPassword(e.target.value)}
                     autoFocus
@@ -594,16 +594,14 @@ export default function SettingsPage({
                 </label>
                 <label className="settings-field">
                   <span>New password</span>
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={draftNewPassword}
                     onChange={(e) => setDraftNewPassword(e.target.value)}
                   />
                 </label>
                 <label className="settings-field">
                   <span>Confirm new password</span>
-                  <input
-                    type="password"
+                  <PasswordInput
                     value={draftConfirmPassword}
                     onChange={(e) => setDraftConfirmPassword(e.target.value)}
                   />

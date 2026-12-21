@@ -21,6 +21,14 @@
   --downvote-hover: #5244e6;
 
   --on-accent: #ffffff;
+
+  /* status colours (moderation console: resolved / warning / error badges) */
+  --success: #46d160;
+  --success-text: #14532d;
+  --warning-text: #92400e;
+  --danger-text: #991b1b;
+  --danger-bg: #fee2e2;
+
   --surface-subtle: rgba(0, 0, 0, 0.03);
   --card-hover: #f6f8f9;
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
@@ -57,6 +65,13 @@
   --downvote-hover: #6456f0;
 
   --on-accent: #ffffff;
+
+  --success: #46d160;
+  --success-text: #7ee2a0;
+  --warning-text: #fbbf24;
+  --danger-text: #ff8a80;
+  --danger-bg: rgba(255, 88, 51, 0.16);
+
   --surface-subtle: #14191c;
   --card-hover: #161b1e;
   --shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);

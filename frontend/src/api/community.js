@@ -206,6 +206,14 @@ export async function fetchCommunityModerators(communityId) {
   return response.json()
 }
 
+// everyone in the community (owner and moderators only can load this)
+// -> { owner_id, members: [{ user_id, username, displayname, role, joined_at }] }
+export async function fetchCommunityMembers(communityId) {
+  const response = await fetch(`/api/communities/${communityId}/members`)
+  if (!response.ok) throw await settingsError(response, 'Could not load the members')
+  return response.json()
+}
+
 export async function addCommunityModerator(communityId, userId) {
   const response = await fetch(`/api/communities/${communityId}/moderators/${userId}`, { method: 'POST' })
   if (!response.ok) throw await settingsError(response, 'Could not add the moderator')

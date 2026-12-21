@@ -5,6 +5,7 @@ import {
   approveJoinRequest,
   createCommunityRule,
   deleteCommunityRule,
+  fetchCommunityMembers,
   fetchCommunityModerators,
   fetchCommunityRules,
   fetchJoinRequests,
@@ -15,7 +16,7 @@ import {
   updateCommunityRule,
   uploadCommunityImage,
 } from '../api/community.js'
-import { fetchUserByUsername } from '../api/user.js'
+import { timeAgo } from '../utils/format.js'
 import './CommunitySettingsSections.css'
 
 const RULE_TITLE_MAX_LENGTH = 200 // same as the database column
@@ -379,16 +380,19 @@ export function ModeratorsSection({ community, onOpenAuth }) {
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [isBusy, setIsBusy] = useState(false)
-  const [username, setUsername] = useState('')
+  // the members who can be promoted are picked from this list (the backend only promotes members)
+  const [members, setMembers] = useState([])
+  const [search, setSearch] = useState('')
   const handleError = useErrorHandler(onOpenAuth, setError)
 
-  // first load
+  // first load: the moderators and the members
   useEffect(() => {
     let cancelled = false
-    fetchCommunityModerators(community.community_id)
-      .then((data) => {
+    Promise.all([fetchCommunityModerators(community.community_id), fetchCommunityMembers(community.community_id)])
+      .then(([moderatorData, memberData]) => {
         if (cancelled) return
-        setModerators(data.moderators)
+        setModerators(moderatorData.moderators)
+        setMembers(memberData.members)
         setStatus('ready')
       })
       .catch((err) => {
@@ -403,23 +407,19 @@ export function ModeratorsSection({ community, onOpenAuth }) {
 
   // after adding or removing one
   const load = async () => {
-    const data = await fetchCommunityModerators(community.community_id)
-    setModerators(data.moderators)
+    const [moderatorData, memberData] = await Promise.all([
+      fetchCommunityModerators(community.community_id),
+      fetchCommunityMembers(community.community_id),
+    ])
+    setModerators(moderatorData.moderators)
+    setMembers(memberData.members)
   }
 
-  const add = async (event) => {
-    event.preventDefault()
+  const add = async (userId) => {
     setIsBusy(true)
     setError('')
     try {
-      const user = await fetchUserByUsername(username.trim())
-      if (!user) {
-        setError('No user with that username')
-        return
-      }
-      // the backend only promotes people who already joined
-      await addCommunityModerator(community.community_id, user.user_id)
-      setUsername('')
+      await addCommunityModerator(community.community_id, userId)
       await load()
     } catch (err) {
       handleError(err)
@@ -440,6 +440,12 @@ export function ModeratorsSection({ community, onOpenAuth }) {
       setIsBusy(false)
     }
   }
+
+  // members who aren't moderators yet (and not the owner, who already has every permission),
+  // narrowed down by the search box
+  const promotable = members.filter(
+    (member) => member.role !== 'moderator' && member.user_id !== community.creator_id && matchesSearch(member, search),
+  )
 
   return (
     <div className="settings-section">
@@ -471,26 +477,152 @@ export function ModeratorsSection({ community, onOpenAuth }) {
         </ul>
       )}
 
-      <form className="settings-add" onSubmit={add}>
+      <div className="settings-add">
         <h3 className="settings-subtitle">Add a moderator</h3>
-        <p className="settings-hint">They have to be a member of the community first.</p>
-        <div className="settings-row">
-          <input
-            type="text"
-            placeholder="Username"
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value)
-              setError('')
-            }}
-          />
-          <button type="submit" className="btn btn-primary" disabled={isBusy || username.trim() === ''}>
-            Add
-          </button>
-        </div>
-      </form>
+        <p className="settings-hint">Pick one of the community's members.</p>
+        <input
+          type="text"
+          placeholder="Search members"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setError('')
+          }}
+        />
+        {status === 'ready' && promotable.length === 0 && (
+          <p className="settings-hint">
+            {search.trim() === '' ? 'Every member is already a moderator.' : 'No member matches that search.'}
+          </p>
+        )}
+        {promotable.length > 0 && (
+          <ul className="settings-list settings-member-list">
+            {promotable.map((member) => (
+              <li key={member.user_id} className="settings-list-item">
+                <MemberText member={member} />
+                <button
+                  type="button"
+                  className="btn btn-primary settings-small"
+                  onClick={() => add(member.user_id)}
+                  disabled={isBusy}
+                >
+                  Make moderator
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {error && <p className="create-community-error">{error}</p>}
+    </div>
+  )
+}
+
+// ---------- Members ----------
+
+// true when the search text is in the member's username or display name (empty search matches everyone)
+function matchesSearch(member, search) {
+  const text = search.trim().toLowerCase()
+  if (text === '') {
+    return true
+  }
+  if (member.username.toLowerCase().includes(text)) {
+    return true
+  }
+  if (member.displayname && member.displayname.toLowerCase().includes(text)) {
+    return true
+  }
+  return false
+}
+
+// a member's name with a link to their profile
+function MemberText({ member, label }) {
+  return (
+    <div className="settings-list-text">
+      <span className="settings-list-name">
+        {member.displayname || member.username}
+        {label && <span className="settings-member-role">{label}</span>}
+      </span>
+      <Link className="settings-list-sub" to={'/u/' + encodeURIComponent(member.username)}>
+        u/{member.username}
+      </Link>
+    </div>
+  )
+}
+
+// everyone in the community, for the owner and moderators: owner first, then moderators, then members
+export function MembersSection({ community }) {
+  const [members, setMembers] = useState([])
+  const [ownerId, setOwnerId] = useState(null)
+  const [status, setStatus] = useState('loading')
+  const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    fetchCommunityMembers(community.community_id)
+      .then((data) => {
+        if (cancelled) return
+        setMembers(data.members)
+        setOwnerId(data.owner_id)
+        setStatus('ready')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        console.error(err)
+        setStatus('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [community.community_id])
+
+  // the owner goes to the top, the backend already sorts moderators before members
+  const owner = members.filter((member) => member.user_id === ownerId)
+  const others = members.filter((member) => member.user_id !== ownerId)
+  const shown = owner.concat(others).filter((member) => matchesSearch(member, search))
+
+  let countText = members.length + ' members'
+  if (members.length === 1) {
+    countText = '1 member'
+  }
+
+  return (
+    <div className="settings-section">
+      <h2 className="settings-section-title">Members</h2>
+      {status === 'ready' && <p className="settings-hint">{countText}</p>}
+
+      {status === 'loading' && <p className="settings-hint">Loading…</p>}
+      {status === 'error' && <p className="create-community-error">Could not load the members.</p>}
+
+      {status === 'ready' && (
+        <input
+          type="text"
+          className="settings-member-search"
+          placeholder="Search members"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
+      {status === 'ready' && shown.length === 0 && <p className="settings-hint">No member matches that search.</p>}
+
+      {status === 'ready' && shown.length > 0 && (
+        <ul className="settings-list">
+          {shown.map((member) => {
+            let label = ''
+            if (member.user_id === ownerId) {
+              label = 'Owner'
+            } else if (member.role === 'moderator') {
+              label = 'Moderator'
+            }
+            return (
+              <li key={member.user_id} className="settings-list-item">
+                <MemberText member={member} label={label} />
+                <span className="settings-list-sub">joined {timeAgo(member.joined_at)}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }

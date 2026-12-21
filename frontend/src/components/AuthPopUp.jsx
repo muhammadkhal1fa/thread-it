@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { login, register } from '../api/auth.js'
 import { isPasswordValid, PASSWORD_RULES } from '../utils/passwordRules.js'
+import PasswordToggle from './PasswordToggle.jsx'
 import './AuthPopUp.css'
 
 
@@ -114,11 +115,24 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode, onLoggedIn }) {
 }
 
 // grey pill input, the label sits inside it and moves up when you type
+// password boxes get an eye button that shows / hides what was typed
 function AuthInput({ label, type = 'text', value, onChange }) {
+  const [isVisible, setIsVisible] = useState(false)
+  const isPassword = type === 'password'
+
+  let inputType = type
+  let className = 'auth-input'
+  if (isPassword) {
+    className = 'auth-input has-toggle'
+    if (isVisible) {
+      inputType = 'text'
+    }
+  }
+
   return (
-    <label className="auth-input">
+    <label className={className}>
       <input
-        type={type}
+        type={inputType}
         value={value}
         placeholder=" "
         required
@@ -127,6 +141,9 @@ function AuthInput({ label, type = 'text', value, onChange }) {
       <span className="auth-input-label">
         {label}<span className="auth-required">*</span>
       </span>
+      {isPassword && (
+        <PasswordToggle isVisible={isVisible} onToggle={() => setIsVisible(!isVisible)} />
+      )}
     </label>
   )
 }
