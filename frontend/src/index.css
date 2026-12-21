@@ -127,3 +127,10 @@ button {
 .btn-grey:hover {
   background: var(--pill-hover);
 }
+
+/* an action on the feed failed, e.g. deleting a post (shown instead of a browser alert) */
+.feed-error {
+  margin: 8px 0;
+  color: var(--red);
+  font-size: 14px;
+}

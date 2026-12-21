@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import ConfirmDialog from "./ConfirmDialog.jsx";
 import { formatCount, getUserIcon, scoreToShow, showDefaultUserIcon, timeAgo } from "../utils/format.js";
 import {
   UpArrow,
@@ -42,6 +43,9 @@ export default function PostCard({
   const [revealed, setRevealed] = useState(false);
   // the ... menu with Edit / Delete (author) or Report (non-author)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  // the "Delete this post?" dialog, and true while the delete runs
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   const menuRef = useRef(null)
   const summary = usePostSummary(post.post_id)
   const summarizable = canSummarizePost(post)
@@ -90,10 +94,21 @@ export default function PostCard({
     navigate(postUrl, { state: { edit: true } })
   }
 
+  // the ... menu's Delete opens the dialog, the dialog's Delete runs onDelete
   const deletePost = () => {
     setIsMenuOpen(false)
-    if (!window.confirm("Delete this post? This can't be undone.")) return
-    if (onDelete) onDelete(post.post_id)
+    setIsConfirmingDelete(true)
+  }
+
+  const confirmDelete = async () => {
+    setIsDeleting(true)
+    try {
+      // the page removes the card when it worked, and shows its own error when it didn't
+      if (onDelete) await onDelete(post.post_id)
+    } finally {
+      setIsDeleting(false)
+      setIsConfirmingDelete(false)
+    }
   }
 
   const postUrl = `/post/${post.post_id}`;
@@ -137,6 +152,15 @@ export default function PostCard({
 
   return (
     <article className="postCard" onClick={openPost}>
+      {isConfirmingDelete && (
+        <ConfirmDialog
+          title="Delete this post?"
+          message="This can't be undone."
+          busy={isDeleting}
+          onConfirm={confirmDelete}
+          onCancel={() => setIsConfirmingDelete(false)}
+        />
+      )}
       <div className="postCardTop">
         <div className="postCardTopLeft">
           {/* the community's picture next to t/name, or the author's picture next to u/name in a community's feed */}

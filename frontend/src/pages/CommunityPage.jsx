@@ -37,6 +37,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
   const [rulesError, setRulesError] = useState('')
   const [apiPosts, setApiPosts] = useState([])
   const [postError, setPostError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
   const [joinRequested, setJoinRequested] = useState(false)
   // the post whose Report pop up is open, null when none
   const [reportingPost, setReportingPost] = useState(null)
@@ -132,8 +133,9 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
     }
   }
 
-  // the author deleted their post from its ... menu (PostCard already asked to confirm)
+  // the author deleted their post from its ... menu (PostCard's dialog already asked to confirm)
   const handleDelete = async (postId) => {
+    setDeleteError('')
     try {
       await deletePost(postId)
       setApiPosts((current) => current.filter((post) => post.post_id !== postId))
@@ -142,7 +144,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
         onOpenAuth('login')
         return
       }
-      window.alert(error.message)
+      setDeleteError(error.message)
     }
   }
 
@@ -241,6 +243,7 @@ export default function CommunityPage({ communityName, currentUser, onOpenAuth }
 
               {rulesError && <p className="community-feed-empty">{rulesError}</p>}
               {postError && <p className="community-feed-empty">{postError}</p>}
+              {deleteError && <p className="feed-error" role="alert">{deleteError}</p>}
 
               {apiPosts.length > 0 ? (
                 <div className="community-feed-list">
