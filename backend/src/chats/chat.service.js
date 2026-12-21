@@ -37,6 +37,15 @@ const isParticipant = async (userId, chatId) => {
   return result.rows.length > 0;
 };
 
+// the two people in a chat
+const getChatUsers = async (chatId) => {
+  const result = await pool.query(
+    `SELECT user_a, user_b FROM chats WHERE chat_id = $1`,
+    [chatId],
+  );
+  return result.rows[0];
+};
+
 const getMessages = async (chatId, after = 0) => {
   const result = await pool.query(
     `SELECT message_id, sender_id, body, created_at FROM chat_messages
@@ -68,6 +77,7 @@ module.exports = {
   findOrCreateChat,
   listChats,
   isParticipant,
+  getChatUsers,
   getMessages,
   sendMessage,
   deleteMessage,

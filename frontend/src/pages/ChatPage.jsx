@@ -50,6 +50,39 @@ export default function ChatPage({ currentUser, onOpenAuth }) {
     }
   }, [currentUser])
 
+  // one socket.io connection for the whole chat page: the list and the open chat both use it
+  const [socket, setSocket] = useState(null)
+  useEffect(() => {
+    if (!currentUser) return
+
+    // io() connects to this same site, so the login cookie goes along
+    // (vite sends /socket.io on to the backend, see vite.config.js; on the live site vercel.json does)
+    // Vercel can't pass websockets on to the backend, so the live site uses polling (repeated requests) instead
+    let socketOptions = {}
+    if (import.meta.env.PROD) {
+      socketOptions = { transports: ['polling'] }
+    }
+    const newSocket = io(socketOptions)
+
+    // someone started a chat with us, or a message was sent in one of our chats:
+    // reload the list so the chat appears or moves to the top
+    newSocket.on('chats changed', async () => {
+      try {
+        setChats(await fetchChats())
+      } catch (err) {
+        console.error(err)
+      }
+    })
+
+    // the open chat gets the socket once it is connected
+    newSocket.on('connect', () => setSocket(newSocket))
+
+    return () => {
+      newSocket.disconnect()
+      setSocket(null)
+    }
+  }, [currentUser])
+
   // after picking someone in "new chat": make (or find) the chat, refresh the list, open it
   const handleStartChat = async (userId) => {
     const chat = await startChat(userId)
@@ -123,6 +156,7 @@ export default function ChatPage({ currentUser, onOpenAuth }) {
           <Conversation
             key={openChat.chat_id}
             chat={openChat}
+            socket={socket}
             currentUser={currentUser}
             onOpenAuth={onOpenAuth}
             onBack={() => navigate('/chat')}
@@ -253,7 +287,7 @@ function NewChatSearch({ currentUserId, onPick, onClose }) {
   )
 }
 
-function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
+function Conversation({ chat, socket, currentUser, onOpenAuth, onBack }) {
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState('loading') // 'loading', 'ready' or 'error'
   const [loadError, setLoadError] = useState('')
@@ -316,37 +350,45 @@ function Conversation({ chat, currentUser, onOpenAuth, onBack }) {
 
     loadNewer()
 
-    // io() connects to this same site, so the login cookie goes along
-    // (vite sends /socket.io on to the backend, see vite.config.js; on the live site vercel.json does)
-    // Vercel can't pass websockets on to the backend, so the live site uses polling (repeated requests) instead
-    let socketOptions = {}
-    if (import.meta.env.PROD) {
-      socketOptions = { transports: ['polling'] }
+    // the page's socket is not ready yet, this runs again once it is
+    if (!socket) {
+      return () => {
+        cancelled = true
+      }
     }
-    const socket = io(socketOptions)
 
-    // runs on the first connect and after every reconnect: join this chat's room
+    // runs after every reconnect: join this chat's room again
     // and fetch anything sent while we were not connected
-    socket.on('connect', () => {
+    const handleConnect = () => {
       socket.emit('join chat', chat.chat_id)
       if (loadedOnce) loadNewer()
-    })
+    }
 
-    socket.on('new message', (message) => {
+    const handleNewMessage = (message) => {
       lastId = Math.max(lastId, message.message_id)
       addMessages([message])
-    })
+    }
 
-    socket.on('deleted message', ({ messageId }) => {
+    const handleDeletedMessage = ({ messageId }) => {
       setMessages((prev) => prev.filter((m) => m.message_id !== messageId))
-    })
+    }
 
-    // leaving the chat (or switching to another one) closes this connection
+    socket.on('connect', handleConnect)
+    socket.on('new message', handleNewMessage)
+    socket.on('deleted message', handleDeletedMessage)
+
+    // the socket may already be connected (e.g. when switching from another chat)
+    if (socket.connected) socket.emit('join chat', chat.chat_id)
+
+    // leaving the chat (or switching to another one) leaves its room; the socket stays open for the list
     return () => {
       cancelled = true
-      socket.disconnect()
+      socket.off('connect', handleConnect)
+      socket.off('new message', handleNewMessage)
+      socket.off('deleted message', handleDeletedMessage)
+      socket.emit('leave chat', chat.chat_id)
     }
-  }, [chat.chat_id])
+  }, [chat.chat_id, socket])
 
   // jump to the newest message when one arrives, unless the user scrolled up
   useLayoutEffect(() => {
