@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { login, register } from '../api/auth.js'
+import { isPasswordValid, PASSWORD_RULES } from '../utils/passwordRules.js'
 import './AuthPopUp.css'
 
 
@@ -8,6 +9,7 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode, onLoggedIn }) {
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('') // sign up only
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -22,9 +24,13 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode, onLoggedIn }) {
 
   const isSignup = mode === 'signup'
 
+  const passwordsMatch = password !== '' && password === confirmPassword
+
+  // sign up needs a password that passes every rule, typed the same way twice
+  // (log in has no rules, so accounts made before the rules can still log in)
   let canSubmit = false
   if (isSignup) {
-    canSubmit = email.trim() !== '' && username.trim() !== '' && password !== ''
+    canSubmit = email.trim() !== '' && username.trim() !== '' && isPasswordValid(password) && passwordsMatch
   } else {
     canSubmit = identifier.trim() !== '' && password !== ''
   }
@@ -68,6 +74,15 @@ export default function AuthPopUp({ mode, onClose, onSwitchMode, onLoggedIn }) {
               <AuthInput label="Email" type="email" value={email} onChange={setEmail} />
               <AuthInput label="Username" value={username} onChange={setUsername} />
               <AuthInput label="Password" type="password" value={password} onChange={setPassword} />
+              <AuthInput label="Confirm password" type="password" value={confirmPassword} onChange={setConfirmPassword} />
+
+              {/* each rule gets a tick once the password passes it */}
+              <ul className="auth-rules">
+                {PASSWORD_RULES.map((rule) => (
+                  <PasswordRule key={rule.label} label={rule.label} passed={rule.check(password)} />
+                ))}
+                <PasswordRule label="Passwords match" passed={passwordsMatch} />
+              </ul>
             </>
           ) : (
             <>
@@ -113,6 +128,22 @@ function AuthInput({ label, type = 'text', value, onChange }) {
         {label}<span className="auth-required">*</span>
       </span>
     </label>
+  )
+}
+
+// one line of the password checklist under the sign up fields
+function PasswordRule({ label, passed }) {
+  let className = 'auth-rule'
+  let mark = '•'
+  if (passed) {
+    className = 'auth-rule passed'
+    mark = '✓'
+  }
+  return (
+    <li className={className}>
+      <span className="auth-rule-mark">{mark}</span>
+      {label}
+    </li>
   )
 }
 

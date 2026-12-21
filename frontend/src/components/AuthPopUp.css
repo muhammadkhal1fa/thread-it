@@ -114,6 +114,37 @@
   color: var(--red);
 }
 
+/* the password checklist under the sign up fields */
+.auth-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -4px 0 0;
+  padding: 0 8px;
+  list-style: none;
+}
+
+.auth-rule {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.auth-rule.passed {
+  color: var(--text-strong);
+}
+
+.auth-rule-mark {
+  width: 12px;
+  text-align: center;
+}
+
+.auth-rule.passed .auth-rule-mark {
+  color: var(--orange);
+  font-weight: 700;
+}
+
 .auth-error {
   margin: 0;
   color: var(--red);

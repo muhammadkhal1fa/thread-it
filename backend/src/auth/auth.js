@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
+const { getPasswordError } = require('./passwordRules');
 
 const router = express.Router();
 
@@ -18,6 +19,10 @@ router.post('/register', async (req, res) => {
   const { email, username, password, displayname } = req.body;
   if (!email || !username || !password) {
     return res.status(400).json({ error: 'email, username and password are required' });
+  }
+  const passwordError = getPasswordError(password);
+  if (passwordError) {
+    return res.status(400).json({ error: passwordError });
   }
 
   try {
