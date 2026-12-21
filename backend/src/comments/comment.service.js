@@ -1,6 +1,7 @@
 const pool = require("../config/db");
 const redis = require('../config/cache');
 const withTransaction = require('../config/transaction');
+const { toPfpUrl } = require('../user/user.storage');
 
 const POST_NOT_FOUND = 'POST_NOT_FOUND';
 const PARENT_NOT_FOUND = 'PARENT_NOT_FOUND';
@@ -202,7 +203,7 @@ const toNode = (row, userId) => ({
     user_id: row.author_id,
     username: row.username,
     displayname: row.displayname,
-    pfp: row.pfp,
+    pfp: toPfpUrl(row.pfp), // the stored key of an uploaded avatar becomes its URL
   },
   created_at: row.created_at,
   updated_at: row.updated_at,

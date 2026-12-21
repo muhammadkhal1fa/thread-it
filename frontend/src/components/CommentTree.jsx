@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { UpArrow, DownArrow } from './postCardIcons.jsx'
-import { formatCount, getUserIcon, timeAgo } from '../utils/format.js'
+import { formatCount, getUserIcon, showDefaultUserIcon, timeAgo } from '../utils/format.js'
 import './CommentTree.css'
 
 // a text box with a Comment / Reply / Save button, used for new comments, replies and editing
@@ -170,14 +170,14 @@ function Comment({ comment, onReply, onVote, onEdit, onDelete, canModerate, onRe
         {/* a deleted comment has no author, so there is no profile to open */}
         {comment.author === null && (
           <>
-            <img className="comment-avatar" src={authorPic} alt="" />
+            <img className="comment-avatar" src={authorPic} alt="" onError={showDefaultUserIcon} />
             <span className="comment-author">{authorName}</span>
           </>
         )}
         {comment.author !== null && (
           <>
             <Link to={'/u/' + encodeURIComponent(authorName)}>
-              <img className="comment-avatar" src={authorPic} alt="" />
+              <img className="comment-avatar" src={authorPic} alt="" onError={showDefaultUserIcon} />
             </Link>
             <Link className="comment-author" to={'/u/' + encodeURIComponent(authorName)}>{authorName}</Link>
           </>

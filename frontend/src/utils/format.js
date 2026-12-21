@@ -30,6 +30,15 @@ export function countLabel(n, singular, plural) {
   return formatCount(n) + ' ' + plural
 }
 
+// the score to show on a post: the backend keeps the real number (it can be negative),
+// but a post with more downvotes than upvotes shows 0 instead of a negative number
+export function scoreToShow(score) {
+  if (score < 0) {
+    return 0
+  }
+  return score
+}
+
 // turns a date into '5m ago', '3h ago', '2d ago', ...
 export function timeAgo(dateText) {
   const seconds = Math.floor((Date.now() - new Date(dateText).getTime()) / 1000)
@@ -57,4 +66,12 @@ export function getUserIcon(pfp) {
     return pfp
   }
   return '/user-icon.png'
+}
+
+// put on a user picture as onError={showDefaultUserIcon}:
+// when the picture can't load (broken or fake link), the default icon shows instead of a broken image
+export function showDefaultUserIcon(event) {
+  // already the default: stop here, so a missing default can't loop forever
+  if (event.target.src.endsWith('/user-icon.png')) return
+  event.target.src = '/user-icon.png'
 }

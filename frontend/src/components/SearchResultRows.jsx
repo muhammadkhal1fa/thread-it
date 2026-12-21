@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { countLabel, getUserIcon } from '../utils/format.js'
+import { countLabel, getUserIcon, showDefaultUserIcon } from '../utils/format.js'
 import './SearchResultRows.css'
 
 // component rows for search results constructed from the community result from the /search
@@ -30,7 +30,7 @@ export function CommunityRow({ community }) {
 export function UserRow({ user }) {
   return (
     <Link className="result-row" to={'/u/' + encodeURIComponent(user.username)}>
-      <img className="result-row-avatar" src={getUserIcon(user.pfp)} alt="" />
+      <img className="result-row-avatar" src={getUserIcon(user.pfp)} alt="" onError={showDefaultUserIcon} />
       <span className="result-row-text">
         <span className="result-row-title">u/{user.username}</span>
         <span className="result-row-stats">{countLabel(user.karma, 'karma', 'karma')}</span>

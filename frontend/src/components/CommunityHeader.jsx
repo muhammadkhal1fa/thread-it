@@ -1,14 +1,20 @@
+import { useState } from 'react'
 import './CommunityHeader.css'
 
 export default function CommunityHeader({ community, isJoined, onToggleJoin, onCreatePost }) {
+  // true when the banner / picture link can't load (broken or fake link): then the plain fallback shows instead
+  const [bannerFailed, setBannerFailed] = useState(false)
+  const [pfpFailed, setPfpFailed] = useState(false)
+
   return (
     <header className="community-header">
       <div className="community-banner">
-        {community.banner ? (
+        {community.banner && !bannerFailed ? (
           <img
             className="community-banner-img"
             src={community.banner}
             alt={`t/${community.name} banner`}
+            onError={() => setBannerFailed(true)}
           />
         ) : (
           <div className="community-banner-fallback" />
@@ -18,11 +24,12 @@ export default function CommunityHeader({ community, isJoined, onToggleJoin, onC
       <div className="community-header-bar">
         <div className="community-identity">
           <div className="community-avatar-wrap">
-            {community.pfp ? (
+            {community.pfp && !pfpFailed ? (
               <img
                 className="community-avatar-img"
                 src={community.pfp}
                 alt={`t/${community.name} icon`}
+                onError={() => setPfpFailed(true)}
               />
             ) : (
               <span className="community-avatar-letter" aria-hidden="true">
