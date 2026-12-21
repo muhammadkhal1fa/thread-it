@@ -424,7 +424,7 @@
   border: none;
   border-radius: 50%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .chat-send:disabled {

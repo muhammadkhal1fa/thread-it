@@ -20,6 +20,11 @@
   --upvote-hover: #d93900;
   --downvote-hover: #5244e6;
 
+  --on-accent: #ffffff;
+  --surface-subtle: rgba(0, 0, 0, 0.03);
+  --card-hover: #f6f8f9;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
+
   /* Reddit's font is Reddit Sans absolute cinema */
   --font: "Reddit Sans", system-ui, "Segoe UI", Roboto, sans-serif;
   --radius: 999px;
@@ -30,6 +35,39 @@
   -webkit-font-smoothing: antialiased;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --white: #0e1113;
+  --black: #eef1f3;
+
+  --border: rgba(255, 255, 255, 0.14);
+  --muted: rgba(238, 241, 243, 0.62);
+  --hover: rgba(255, 255, 255, 0.08);
+  --grey: #1a2024;
+  --link: #6ba8ff;
+  --red: #ff5833;
+
+  --text: #d7dadc;
+  --text-strong: #f2f4f5;
+
+  --pill-hover: #273036;
+  --downvote: #7c70ff;
+  --upvote-hover: #e03d00;
+  --downvote-hover: #6456f0;
+
+  --on-accent: #ffffff;
+  --surface-subtle: #14191c;
+  --card-hover: #161b1e;
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* adapt monochrome outline SVG icons from dark-on-light to light-on-dark */
+:root[data-theme="dark"] img[src$="/user-icon.svg"],
+:root[data-theme="dark"] img[src$="/email-icon.svg"] {
+  filter: invert(0.93);
+}
+
 *,
 *::before,
 *::after {
@@ -38,6 +76,7 @@
 
 body {
   margin: 0;
+  color: var(--black);
   background: var(--white);
 }
 
@@ -73,7 +112,7 @@ button {
 .btn-primary {
   border-color: var(--orange);
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
 }
 
 .btn-primary:hover {
@@ -86,5 +125,5 @@ button {
 }
 
 .btn-grey:hover {
-  background: rgba(0, 0, 0, 0.12);
+  background: var(--pill-hover);
 }

@@ -33,7 +33,7 @@
   margin-right: 4px;
   border-radius: 50%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;

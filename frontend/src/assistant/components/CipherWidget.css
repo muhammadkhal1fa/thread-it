@@ -28,7 +28,7 @@
 
 .cipher-launcher:hover {
   transform: translateY(-1px);
-  background: #1a292c;
+  opacity: 0.92;
 }
 
 .cipher-launcher-badge {
@@ -38,7 +38,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   flex-shrink: 0;
 }
 
@@ -79,7 +79,7 @@
   height: 30px;
   border-radius: 50%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   flex-shrink: 0;
 }
 
@@ -132,7 +132,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: #f8f9fa;
+  background: var(--surface-subtle);
 }
 
 .cipher-empty {
@@ -190,7 +190,7 @@
 
 .cipher-starter-btn:hover {
   border-color: var(--orange);
-  background: #fffcfb;
+  background: var(--card-hover);
 }
 
 .cipher-msg {
@@ -320,7 +320,7 @@
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: #f6f7f8;
+  background: var(--grey);
   color: var(--text-strong);
   font: inherit;
   font-size: 13px;
@@ -343,7 +343,7 @@
   border: none;
   border-radius: 50%;
   background: var(--orange);
-  color: var(--white);
+  color: var(--on-accent);
   flex-shrink: 0;
 }
 
