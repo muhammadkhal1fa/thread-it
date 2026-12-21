@@ -4,6 +4,7 @@ const userStorage = require('./user.storage');
 const postService = require('../posts/post.service');
 const commentService = require('../comments/comment.service');
 const { getImageFormat } = require('../config/imageFormat');
+const { getPasswordError } = require('../auth/passwordRules');
 
 const PAGE_SIZE = 25;
 
@@ -119,8 +120,9 @@ const updatePassword = async (req, res) => {
   if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string' || !newPassword) {
     return res.status(400).json({ error: 'Current password and new password are required' });
   }
-  if (newPassword.length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters' });
+  const passwordError = getPasswordError(newPassword);
+  if (passwordError) {
+    return res.status(400).json({ error: 'New ' + passwordError.toLowerCase() });
   }
 
   try {

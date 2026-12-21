@@ -8,6 +8,7 @@ import {
   uploadUserAvatar,
 } from '../api/user.js'
 import { DEFAULT_USER_ICON, getUserIcon, showDefaultUserIcon } from '../utils/format.js'
+import { isPasswordValid } from '../utils/passwordRules.js'
 import './SettingsPage.css'
 
 const TABS = [
@@ -189,8 +190,8 @@ export default function SettingsPage({
       setModalError('Please fill in all password fields.')
       return
     }
-    if (draftNewPassword.length < 8) {
-      setModalError('New password must be at least 8 characters.')
+    if (!isPasswordValid(draftNewPassword)) {
+      setModalError('New password must be 8 to 72 characters, with at least one letter and one number.')
       return
     }
     if (draftNewPassword !== draftConfirmPassword) {
@@ -419,7 +420,7 @@ export default function SettingsPage({
                 <div className="settings-row-info">
                   <span className="settings-row-label">Password</span>
                   <span className="settings-row-description">
-                    Password must be at least 8 characters long
+                    8 to 72 characters, with at least one letter and one number
                   </span>
                 </div>
                 <div className="settings-row-action">
