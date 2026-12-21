@@ -96,6 +96,15 @@
   padding: 0 16px;
 }
 
+/* not a member yet: Create Post is greyed out */
+.community-create-btn:disabled,
+.community-create-btn:disabled:hover {
+  color: var(--muted);
+  background: var(--grey);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .community-join-btn {
   height: 38px;
   min-width: 84px;
