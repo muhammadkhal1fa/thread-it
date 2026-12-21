@@ -157,9 +157,9 @@ export async function deleteComment(postId, commentId) {
   }
 }
 
-// creates a post and returns it. image and video are URLs, or '' for none.
+// creates a post and returns it. media is the list of uploaded files ([] for none).
 // throws an Error with code NOT_LOGGED_IN on 401, otherwise with the backend's message.
-export async function createPost({ communityId, title, body, tag, image, video }) {
+export async function createPost({ communityId, title, body, tag, media }) {
   const response = await fetch('/api/post', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -168,8 +168,7 @@ export async function createPost({ communityId, title, body, tag, image, video }
       title,
       body: body || null,
       tag,
-      image: image || null,
-      video: video || null,
+      media, // [{ kind: 'image' | 'video', url }], up to 10, in the order they show
     }),
   })
 

@@ -4,6 +4,7 @@ import LoginPanel from '../components/LoginPanel.jsx'
 import LeftNav from '../components/LeftNav.jsx'
 import CommunitySidebar from '../components/CommunitySidebar.jsx'
 import CommentTree, { CommentBox } from '../components/CommentTree.jsx'
+import MediaGallery from '../components/MediaGallery.jsx'
 import ReportCommentModal from '../moderation/components/ReportCommentModal.jsx'
 import { UpArrow, DownArrow, CommentIcon, ShareIcon, DotsIcon } from '../components/postCardIcons.jsx'
 import { fetchCommunity, fetchCommunityRules, NOT_LOGGED_IN } from '../api/community.js'
@@ -492,13 +493,17 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
   if (post.user_vote === 1) voteClass = 'upvoted'
   if (post.user_vote === -1) voteClass = 'downvoted'
 
+  // the post's images and videos (the backend sends [] when there are none)
+  let media = []
+  if (post.media) {
+    media = post.media
+  }
+
   // only the author can edit, even if the page was opened with { edit: true }
   const showEditor = isEditing && post.can_edit
 
-  let mediaClass = 'image'
   let textClass = 'post-detail-text'
   if (hideSpoiler) {
-    mediaClass = 'image blurred'
     textClass = 'post-detail-text blurred'
   }
 
@@ -579,18 +584,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
             )}
 
             <div className="content">
-              {post.image && (
-                <div className={mediaClass}>
-                  <div className="backdrop" style={{ backgroundImage: `url(${post.image})` }} />
-                  <img src={post.image} alt={post.title} />
-                </div>
-              )}
-
-              {post.video && (
-                <div className={mediaClass}>
-                  <video src={post.video} controls preload="metadata" />
-                </div>
-              )}
+              <MediaGallery media={media} blurred={hideSpoiler} alt={post.title} />
 
               {/* the full text, not cut after 3 lines like in the feed */}
               {!showEditor && post.body && <p className={textClass} dir="auto">{post.body}</p>}
@@ -631,7 +625,7 @@ export default function PostDetailPage({ postId, currentUser, onOpenAuth }) {
                 </div>
               )}
 
-              {hideSpoiler && (post.body || post.image || post.video) && (
+              {hideSpoiler && (post.body || media.length > 0) && (
                 <button type="button" className="revealBtn" onClick={() => setRevealed(true)}>
                   View spoiler
                 </button>

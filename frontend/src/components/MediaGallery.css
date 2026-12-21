@@ -1,0 +1,44 @@
+/* the box itself is .image from PostCard.css, this only adds the ‹ › buttons and the 2/5 counter */
+
+.media-gallery-prev,
+.media-gallery-next {
+  position: absolute;
+  top: 50%;
+  z-index: 1; /* above the picture */
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--white);
+  font-size: 22px;
+  line-height: 30px;
+  transform: translateY(-50%);
+}
+
+.media-gallery-prev:hover,
+.media-gallery-next:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.media-gallery-prev {
+  left: 8px;
+}
+
+.media-gallery-next {
+  right: 8px;
+}
+
+.media-gallery-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 600;
+}
