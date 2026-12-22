@@ -394,6 +394,23 @@ const getPostsByAuthor = async (authorId, viewerId, sort, limit, offset) => {
   return attachMedia(result.rows.map((row) => formatPost(row, viewerId)));
 };
 
+// every post the viewer can see, for the home page's New and Top tabs ($1 = the viewer, null if logged out)
+// private community posts only show to members of that community
+const getAllPosts = async (viewerId, sort, limit, offset) => {
+  const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.new;
+  const result = await pool.query(
+    `${FEED_SELECT}
+     WHERE p.is_removed = FALSE
+       AND (c.visibility = 'public'
+            OR EXISTS (SELECT 1 FROM community_members m
+                       WHERE m.community_id = p.community_id AND m.user_id = $1))
+     ORDER BY ${orderBy}, p.post_id DESC
+     LIMIT $2 OFFSET $3`,
+    [viewerId ?? null, limit, offset],
+  );
+  return attachMedia(result.rows.map((row) => formatPost(row, viewerId)));
+};
+
 // remember that this user opened this post
 const logView = (userId, postId) =>
   pool.query(
@@ -416,5 +433,6 @@ module.exports = {
   getPostsByIds,
   getHotPosts,
   getPostsByAuthor,
+  getAllPosts,
   logView,
 };
