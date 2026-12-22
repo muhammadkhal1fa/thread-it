@@ -10,6 +10,27 @@ import { useJoinedCommunities } from "../joinedCommunities.js";
 import { deletePost, votePost } from "../api/post.js";
 import "./HomePage.css";
 
+// one page (25 posts) of the home feed from the backend: { posts, hasMore }
+// Hot = the recommended feed, it skips the posts already shown
+// New and Top = every post, sorted by the backend, one page at a time
+async function fetchFeedPage(sortBy, shownPosts, page) {
+  if (sortBy === "Hot") {
+    let url = "/api/recommendations/feed";
+    if (shownPosts.length > 0) {
+      url += "?exclude=" + shownPosts.map((p) => p.post_id).join(",");
+    }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Feed request failed");
+    const data = await res.json();
+    return { posts: data.posts, hasMore: data.has_more };
+  }
+
+  const res = await fetch("/api/post/all?sort=" + sortBy.toLowerCase() + "&page=" + page);
+  if (!res.ok) throw new Error("Feed request failed");
+  const data = await res.json();
+  return { posts: data.posts, hasMore: data.hasMore };
+}
+
 export default function HomePage({ currentUser, onOpenAuth }) {
   const [posts, setPosts] = useState([]); //either contains posts or doenst
   const [loading, setLoading] = useState(true); //start in waiting state
@@ -21,26 +42,46 @@ export default function HomePage({ currentUser, onOpenAuth }) {
   const [hasMore, setHasMore] = useState(false); // the backend has more posts after these
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState(false);
+  const [page, setPage] = useState(1); // how many pages of New / Top are loaded
   const feedBottom = useRef(null); // an empty div under the last post
+  // the tab showing right now, so posts that arrive for a tab the user already left are ignored
+  const currentSort = useRef("Hot");
 
-  // runs once when the page opens
+  // the user picked Hot, New or Top: empty the feed, the effect below loads the first page
+  const changeSort = (option) => {
+    if (option === sortBy) return;
+    currentSort.current = option;
+    setSortBy(option);
+    setPosts([]);
+    setPage(1);
+    setHasMore(false);
+    setLoading(true);
+    setError(false);
+    setMoreError(false);
+  };
+
+  // loads the first page when the page opens and every time the tab changes
   useEffect(() => {
+    let cancelled = false; // the user switched tab before this answer came back
     const loadFeed = async () => {
       try {
-        const res = await fetch("/api/recommendations/feed");
-        if (!res.ok) throw new Error("Feed request failed");
-        const data = await res.json();
+        const data = await fetchFeedPage(sortBy, [], 1);
+        if (cancelled) return;
         setPosts(data.posts);
-        setHasMore(data.has_more);
+        setHasMore(data.hasMore);
       } catch (err) {
+        if (cancelled) return;
         console.error(err);
         setError(true);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     loadFeed();
-  }, []); //run once when the page opens
+    return () => {
+      cancelled = true;
+    };
+  }, [sortBy]);
 
   // when the user scrolls near the bottom of the feed, load the next 25 posts
   useEffect(() => {
@@ -51,15 +92,20 @@ export default function HomePage({ currentUser, onOpenAuth }) {
       async (entries) => {
         if (!entries[0].isIntersecting) return;
         observer.disconnect(); // only one request at a time
+        const requestSort = sortBy;
         setLoadingMore(true);
         try {
-          // the posts we already have, so the backend only sends new ones
-          const shownIds = posts.map((p) => p.post_id).join(",");
-          const res = await fetch("/api/recommendations/feed?exclude=" + shownIds);
-          if (!res.ok) throw new Error("Feed request failed");
-          const data = await res.json();
-          setPosts((current) => current.concat(data.posts));
-          setHasMore(data.has_more);
+          const data = await fetchFeedPage(requestSort, posts, page + 1);
+          if (currentSort.current !== requestSort) return; // the user switched tab meanwhile
+          setPosts((current) => {
+            // a post can move to the next page when new ones are posted, don't show it twice
+            const newPosts = data.posts.filter(
+              (p) => !current.some((c) => c.post_id === p.post_id),
+            );
+            return current.concat(newPosts);
+          });
+          setPage(page + 1);
+          setHasMore(data.hasMore);
         } catch (err) {
           console.error(err);
           setMoreError(true);
@@ -72,7 +118,7 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     );
     observer.observe(bottom);
     return () => observer.disconnect();
-  }, [hasMore, loadingMore, posts]);
+  }, [hasMore, loadingMore, posts, page, sortBy]);
 
   // copies the changes into one post of the feed
   const updatePost = (postId, changes) => {
@@ -149,17 +195,6 @@ export default function HomePage({ currentUser, onOpenAuth }) {
     }
   };
 
-  // Hot keeps the feed's recommended order, New and Top re-order the loaded posts
-  let sortedPosts = posts;
-  if (sortBy === "New") {
-    sortedPosts = [...posts].sort(
-      (a, b) => new Date(b.date_of_publish) - new Date(a.date_of_publish),
-    );
-  }
-  if (sortBy === "Top") {
-    sortedPosts = [...posts].sort((a, b) => b.score - a.score);
-  }
-
   return (
     <div className="home">
       <div className="home-left">
@@ -171,14 +206,14 @@ export default function HomePage({ currentUser, onOpenAuth }) {
       </div>
       <main className="home-center">
         <div className="home-feed">
-          <SortTabs selected={sortBy} onSelect={setSortBy} />
+          <SortTabs selected={sortBy} onSelect={changeSort} />
 
           {loading && <p>Loading…</p>}
           {error && <p>Couldn't load the feed.</p>}
           {deleteError && <p className="feed-error" role="alert">{deleteError}</p>}
           {!loading && !error && posts.length === 0 && <p>No posts yet.</p>}
 
-          {sortedPosts.map((p) => (
+          {posts.map((p) => (
             <PostCard
               key={p.post_id}
               post={p}

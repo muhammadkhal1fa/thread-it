@@ -40,6 +40,7 @@ const parseMediaUpload = (req, res, next) => {
 router.post("/", requireAuth, notSuspendedFromBodyCommunity("communityId"), postController.create); // create a post
 router.post("/media", requireAuth, notSuspendedFromPlatform, parseMediaUpload, postController.uploadMedia); // upload an image or video for a post
 router.get("/", postController.list); // list a communitys posts
+router.get("/all", postController.listAll); // every visible post, for the home page's New and Top (before /:id so "all" isn't read as an id)
 router.get("/:id", postController.getById); // get one post
 router.patch("/:id", requireAuth, notSuspendedFromPostParam("id"), postController.update); // edit a post (author only)
 router.put("/:id", requireAuth, notSuspendedFromPostParam("id"), postController.update); // same as patch

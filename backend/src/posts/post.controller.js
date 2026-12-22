@@ -289,4 +289,34 @@ const uploadMedia = async (req, res) => {
   }
 };
 
-module.exports = { create, getById, list, update, remove, uploadMedia };
+//GET /post/all?sort=new|top&page=1
+//every post the user can see, newest or highest score first (the home page's New and Top tabs)
+const listAll = async (req, res) => {
+  try {
+    const sort = req.query.sort || "new";
+    if (sort !== "new" && sort !== "top") {
+      return res.status(400).json({ error: "Sort must be new or top" });
+    }
+
+    //page 1 by default 25 posts per page
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = 25;
+    const offset = (page - 1) * limit;
+
+    const posts = await postService.getAllPosts(
+      req.session.userId,
+      sort,
+      limit,
+      offset,
+    );
+    //a full page means there may be more
+    return res
+      .status(200)
+      .json({ page, sort, posts, hasMore: posts.length === limit });
+  } catch (err) {
+    console.error("Error listing all posts:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+module.exports = { create, getById, list, listAll, update, remove, uploadMedia };
